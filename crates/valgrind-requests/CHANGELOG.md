@@ -18,10 +18,15 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-30
+
 ### Added
 
-- `valgrind::running_version()` reports the runtime Valgrind version using the
-  client request introduced in Valgrind 3.28.0.
+- ([#809]): `valgrind::running_version()` reports the runtime Valgrind version
+  using the client request VALGRIND_RUNNING_VERSION introduced in Valgrind
+  3.28.0.
+
+[#809]: https://github.com/gungraun/gungraun/pull/809
 
 ## [1.2.0] - 2026-09-26
 

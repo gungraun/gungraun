@@ -6,7 +6,7 @@ on:
   push:
     branches: ["main", "cicd", "release", "develop", "[0-9]+-*"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "develop"]
   schedule:
     - cron: "00 01 * * *"
 

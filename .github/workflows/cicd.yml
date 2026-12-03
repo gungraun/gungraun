@@ -6,7 +6,15 @@ name: Build and Check
 
 on:
   push:
-    branches: ["main", "cicd", "release", "develop", "[0-9]+-*"]
+    branches:
+      [
+        "main",
+        "cicd",
+        "release",
+        "develop",
+        "[0-9]+-*",
+        "iai-callgrind-0.16.2-eol",
+      ]
   pull_request:
     branches: ["main"]
   schedule:

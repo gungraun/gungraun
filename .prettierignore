@@ -1,0 +1,17 @@
+*.j2
+*.toml
+**/*fixtures*/**
+crates/gungraun-tests/benches/**/expected_std*
+docs/book
+docs/theme
+.dicts/
+*.supp
+*.stderr
+*.stdout
+graphify-out/
+.omo/
+.serena
+.superpowers/
+.omo/
+.serena/
+!summary.schema.json

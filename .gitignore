@@ -1,7 +1,24 @@
 flamegraph.svg
-perf.data
+perf.data*
 *.profraw
-lcov.info
+lcov*.info
+*.scip
+.opencode-tasks/
+.opencode
+callgrind.out*
+!callgrind.out/
+callgrind.log*
+cachegrind.out*
+!cachegrind.out/
+cachegrind.log*
+graphify-out/
+.graphify*
+entities.json
+mempalace.yaml
+.omo/
+docs/book/**/
+docs/book/latest
+docs/superpowers
 
 # Swap
 [._]*.s[a-v][a-z]

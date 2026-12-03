@@ -361,7 +361,7 @@ impl Benchmark {
             for tries in 0..=max_tries {
                 print_info(format!(
                     "Running {}: Group: ({}/{num_groups}), Run: ({}/{})",
-                    &self.name,
+                    self.name,
                     group_index + 1,
                     index + 1,
                     num_runs
@@ -417,7 +417,7 @@ impl Benchmark {
                     } else {
                         print_info(format!(
                             "Flaky test: Re-running {}: ({}/{max_tries})",
-                            &self.name,
+                            self.name,
                             tries + 1,
                         ));
                         self.restore(backup_dir.as_ref());
@@ -663,13 +663,15 @@ impl BenchmarkOutput {
                         let white1 = caps.name("white1").unwrap().as_str();
                         let percent = caps.name("percent").unwrap().as_str();
                         let num = &percent[1..percent.len() - 2];
-                        let pos = num.find(['+', '-']);
-                        if pos.is_some() && num[pos.unwrap() + 1..].parse::<f64>().is_ok() {
+                        if let Some(pos) = num
+                            .find(['+', '-'])
+                            .filter(|&pos| num[pos + 1..].parse::<f64>().is_ok())
+                        {
                             write!(
                                 string,
                                 "{white1}({}{}%)",
-                                &num[..pos.unwrap() + 1],
-                                " ".repeat(num.len() - pos.unwrap() - 1)
+                                &num[..pos + 1],
+                                " ".repeat(num.len() - pos - 1)
                             )
                             .unwrap();
                         } else {
@@ -680,13 +682,15 @@ impl BenchmarkOutput {
                         let white2 = caps.name("white2").unwrap().as_str();
                         let factor = caps.name("factor").unwrap().as_str();
                         let num = &factor[1..factor.len() - 2];
-                        let pos = num.find(['+', '-']);
-                        if pos.is_some() && num[pos.unwrap() + 1..].parse::<f64>().is_ok() {
+                        if let Some(pos) = num
+                            .find(['+', '-'])
+                            .filter(|&pos| num[pos + 1..].parse::<f64>().is_ok())
+                        {
                             write!(
                                 string,
                                 "{white2}[{}{}x]",
-                                &num[..pos.unwrap() + 1],
-                                " ".repeat(num.len() - pos.unwrap() - 1)
+                                &num[..pos + 1],
+                                " ".repeat(num.len() - pos - 1)
                             )
                             .unwrap();
                         } else {

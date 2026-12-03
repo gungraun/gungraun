@@ -187,24 +187,20 @@ impl Assistant {
 
         match nocapture {
             NoCapture::False => {
-                let output = command
-                    .output()
-                    .map_err(|error| {
-                        Error::LaunchError(config.bench_bin.clone(), error.to_string())
-                    })
-                    .and_then(|output| {
-                        if output.status.success() {
-                            Ok(output)
-                        } else {
-                            let status = output.status;
-                            Err(Error::ProcessError(
-                                module_path.join(&id).to_string(),
-                                Some(output),
-                                status,
-                                None,
-                            ))
-                        }
-                    })?;
+                let output = command.output().map_err(|error| {
+                    Error::LaunchError(config.bench_bin.clone(), error.to_string())
+                })?;
+
+                if !output.status.success() {
+                    let status = output.status;
+                    return Err(Error::ProcessError(
+                        module_path.join(&id).to_string(),
+                        Some(output),
+                        status,
+                        None,
+                    )
+                    .into());
+                }
 
                 if log_enabled!(Level::Info) && !output.stdout.is_empty() {
                     info!("{id} function in group '{module_path}': stdout:");
@@ -217,23 +213,18 @@ impl Assistant {
                 }
             }
             NoCapture::True | NoCapture::Stderr | NoCapture::Stdout => {
-                command
-                    .status()
-                    .map_err(|error| {
-                        Error::LaunchError(config.bench_bin.clone(), error.to_string())
-                    })
-                    .and_then(|status| {
-                        if status.success() {
-                            Ok(())
-                        } else {
-                            Err(Error::ProcessError(
-                                format!("{module_path}::{id}"),
-                                None,
-                                status,
-                                None,
-                            ))
-                        }
-                    })?;
+                let status = command.status().map_err(|error| {
+                    Error::LaunchError(config.bench_bin.clone(), error.to_string())
+                })?;
+                if !status.success() {
+                    return Err(Error::ProcessError(
+                        format!("{module_path}::{id}"),
+                        None,
+                        status,
+                        None,
+                    )
+                    .into());
+                }
             }
         }
 

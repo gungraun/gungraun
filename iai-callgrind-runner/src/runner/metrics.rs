@@ -328,7 +328,7 @@ impl<K: Hash + Eq + Display + Clone> Metrics<K> {
         I: AsRef<str>,
         T: IntoIterator<Item = I>,
     {
-        for (this, other) in self.0.values_mut().zip(iter.into_iter()) {
+        for (this, other) in self.0.values_mut().zip(iter) {
             *this += other
                 .as_ref()
                 .parse::<Metric>()
@@ -664,7 +664,7 @@ impl Mul<Metric> for u64 {
 #[cfg(test)]
 mod tests {
     use std::cmp::Ordering;
-    use std::{f64, iter};
+    use std::iter;
 
     use pretty_assertions::assert_eq;
     use rstest::rstest;

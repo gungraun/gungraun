@@ -931,7 +931,7 @@ impl ToolOutputPath {
                         HashMap::from([(
                             base.clone(),
                             HashMap::from([(
-                                bbv_type.clone(),
+                                bbv_type,
                                 HashMap::from([(pid, vec![(entry.path(), thread)])]),
                             )]),
                         )]),

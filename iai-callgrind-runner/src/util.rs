@@ -226,33 +226,30 @@ pub fn copy_directory(source: &Path, dest: &Path, follow_symlinks: bool) -> Resu
     command.args(["-v", "-R", "-p"]);
     command.arg(source);
     command.arg(dest);
-    let (stdout, stderr) = command
+    let output = command
         .output()
-        .map_err(|error| Error::LaunchError(cp.clone(), error.to_string()))
-        .and_then(|output| {
-            if output.status.success() {
-                Ok((output.stdout, output.stderr))
-            } else {
-                let status = output.status;
-                Err(Error::ProcessError(
-                    cp.to_string_lossy().to_string(),
-                    Some(output),
-                    status,
-                    None,
-                ))
-            }
-        })?;
+        .map_err(|error| Error::LaunchError(cp.clone(), error.to_string()))?;
+    if !output.status.success() {
+        let status = output.status;
+        return Err(Error::ProcessError(
+            cp.to_string_lossy().to_string(),
+            Some(output),
+            status,
+            None,
+        )
+        .into());
+    }
 
-    if !stdout.is_empty() {
+    if !output.stdout.is_empty() {
         trace!("copy fixtures: stdout:");
         if log_enabled!(Level::Trace) {
-            write_all_to_stderr(&stdout);
+            write_all_to_stderr(&output.stdout);
         }
     }
-    if !stderr.is_empty() {
+    if !output.stderr.is_empty() {
         trace!("copy fixtures: stderr:");
         if log_enabled!(Level::Trace) {
-            write_all_to_stderr(&stderr);
+            write_all_to_stderr(&output.stderr);
         }
     }
     Ok(())

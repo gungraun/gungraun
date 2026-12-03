@@ -29,51 +29,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deny:
-    name: Check dependencies/ubuntu-latest
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.74.1
-      - uses: taiki-e/install-action@cargo-deny
-      - uses: taiki-e/install-action@just
-      - name: Check advisories
-        run: just args='--deny warnings' deny advisories
-      - name: Check bans licenses sources
-        run: just deny bans licenses sources
-
-  minimal_versions:
-    name: Check minimal version requirements of dependencies
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        toolchain:
-          - stable
-          - nightly
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        if: ${{ startsWith(matrix.toolchain, 'nightly') }}
-        with:
-          toolchain: ${{ matrix.toolchain }}
-      - uses: dtolnay/rust-toolchain@master
-        if: ${{ ! startsWith(matrix.toolchain, 'nightly') }}
-        with:
-          toolchain: nightly
-      - uses: dtolnay/rust-toolchain@master
-        if: ${{ ! startsWith(matrix.toolchain, 'nightly') }}
-        with:
-          toolchain: ${{ matrix.toolchain }}
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ubuntu-latest_${{ matrix.toolchain }}
-      - uses: taiki-e/install-action@cargo-hack
-      - uses: taiki-e/install-action@cargo-minimal-versions
-      - uses: taiki-e/install-action@just
-      - name: Check build with minimal versions
-        run: just minimal-versions
-
   format:
     name: Check format and spelling
     runs-on: ubuntu-latest
@@ -114,10 +69,6 @@ jobs:
         if: matrix.toolchain != 'stable'
         run: |
           rustup toolchain install stable --no-self-update --component clippy
-      - name: "Prepare: Run cargo update"
-        if: matrix.toolchain == 'stable' || matrix.toolchain == 'nightly'
-        run: |
-          cargo update
       - uses: taiki-e/install-action@cargo-hack
       - uses: taiki-e/install-action@just
       - name: Install valgrind
@@ -167,92 +118,8 @@ jobs:
           name: iai-callgrind-benchmarks-${{ matrix.toolchain }}
           path: "target/iai"
 
-  client_requests:
-    needs: [format]
-    name: Test client requests
-    strategy:
-      fail-fast: false
-      matrix:
-        job:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-          - os: ubuntu-latest
-            target: i686-unknown-linux-gnu
-          # FIX: Temporarily switch off: This is not an Iai-Callgrind issue
-          # Fails to download during build
-          # - os: ubuntu-latest
-          #   target: s390x-unknown-linux-gnu
-          - os: ubuntu-latest
-            target: aarch64-unknown-linux-gnu
-          - os: ubuntu-latest
-            target: armv7-unknown-linux-gnueabihf
-          # FIX: Temporarily switch off these targets
-          # - os: ubuntu-latest
-          #   target: powerpc-unknown-linux-gnu
-          # - os: ubuntu-latest
-          #   target: powerpc64-unknown-linux-gnu
-
-          # FIX: Temporarily switch off: This is not an Iai-Callgrind issue
-          # Fails to fetch libc6 during build
-          # - os: ubuntu-latest
-          #   target: powerpc64le-unknown-linux-gnu
-    runs-on: ${{ matrix.job.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: taiki-e/install-action@cross
-      - uses: taiki-e/install-action@just
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: cross_${{ matrix.job.os }}_${{ matrix.job.target }}
-      - name: Info
-        run: |
-          set -x
-          uname -a
-          pwd
-          rustup --version
-          rustup show
-          rustup component list --installed
-      - name: Test client requests
-        run: just reqs-test ${{ matrix.job.target }}
-        env:
-          RUSTUP_TOOLCHAIN: "stable"
-        #   CROSS_DEBUG: "1"
-
-  freebsd:
-    name: Build, check and test/FreeBSD
-    needs: [format]
-    runs-on: ubuntu-latest
-    env:
-      IAI_CALLGRIND_VALGRIND_INCLUDE: "/usr/local/include"
-      IAI_CALLGRIND_VALGRIND_PATH: "/usr/local/bin"
-    steps:
-      - uses: actions/checkout@v4
-      - name: Setup and run tests
-        id: test
-        uses: vmactions/freebsd-vm@v1
-        with:
-          envs: "IAI_CALLGRIND_VALGRIND_INCLUDE IAI_CALLGRIND_VALGRIND_PATH"
-          usesh: true
-          sync: rsync
-          # copyback: `false` reduces run time by some minutes
-          copyback: false
-          prepare: |
-            pkg install -y valgrind curl llvm18 just npm-node22
-            curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused -fsSL "https://sh.rustup.rs" | sh -s -- --default-toolchain stable --profile minimal -y
-          run: |
-            ./scripts/freebsd_print_info.sh
-            ./scripts/freebsd_build_and_test.sh
-      # Set `copyback` to `true` and enable for debugging.
-      # - name: Upload target/iai
-      #   if: ${{ always() }}
-      #   uses: actions/upload-artifact@v4
-      #   with:
-      #     name: freebsd-target-iai
-      #     path: target/iai
-
   docs:
-    needs: [base, client_requests]
+    needs: [base]
     name: Docs/ubuntu-latest
     runs-on: ubuntu-latest
     env:

@@ -18,7 +18,7 @@ keywords = ["iai", "benchmark", "callgrind", "valgrind"]
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/iai-callgrind/iai-callgrind"
 rust-version = "1.74.1"
-version = "0.16.1"
+version = "0.16.2"
 
 [workspace.dependencies]
 anyhow = { version = "1.0.46" }

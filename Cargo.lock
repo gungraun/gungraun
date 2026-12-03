@@ -698,7 +698,7 @@ dependencies = [
 
 [[package]]
 name = "iai-callgrind"
-version = "0.16.1"
+version = "0.16.2"
 dependencies = [
  "bincode",
  "bindgen",
@@ -736,7 +736,7 @@ dependencies = [
 
 [[package]]
 name = "iai-callgrind-runner"
-version = "0.16.1"
+version = "0.16.2"
 dependencies = [
  "anyhow",
  "bincode",
@@ -1432,7 +1432,7 @@ dependencies = [
 
 [[package]]
 name = "schema-gen"
-version = "0.16.1"
+version = "0.16.2"
 dependencies = [
  "iai-callgrind-runner",
  "schemars",

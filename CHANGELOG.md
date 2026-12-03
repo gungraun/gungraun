@@ -23,6 +23,17 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-03
+
+Final release of `iai-callgrind`, which is now end-of-life: it does not receive
+any updates or fixes anymore. The same project continues as
+[gungraun](https://github.com/gungraun/gungraun) (different name) from version
+0.17.0 onwards. See the [migration
+checklist](https://github.com/gungraun/gungraun/blob/main/CHANGELOG.md#0170---2025-09-21)
+in the gungraun changelog. This release contains no notable code changes: it
+only fixes broken documentation links and marks the iai-callgrind crate
+end-of-life.
+
 ## [0.16.1] - 2025-07-30
 
 ### Added

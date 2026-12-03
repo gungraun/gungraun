@@ -1,21 +1,31 @@
 <!-- spell-checker: ignore fixt binstall libtest eprintln usize Gjengset -->
 <!-- markdownlint-disable MD041 MD033 -->
 
+> [!NOTE]
+>
+> `iai-callgrind` and `iai-callgrind-runner` do not receive any updates or
+> fixes anymore. The same project continues under a different name as
+> [gungraun](https://github.com/gungraun/gungraun) from version 0.17.0 onwards.
+> See the [migration
+> checklist](https://github.com/gungraun/gungraun/blob/main/CHANGELOG.md#0170---2025-09-21)
+> in the gungraun changelog. This release contains no notable code changes: it
+> only fixes broken documentation links and marks the crate end-of-life.
+
 <h1 align="center">Iai-Callgrind</h1>
 
 <div align="center">High-precision and consistent benchmarking framework/harness for Rust</div>
 
 <div align="center">
-    <a href="https://iai-callgrind.github.io/iai-callgrind">Guide</a>
+    <a href="https://gungraun.github.io/gungraun/latest/html/">Guide</a>
     |
     <a href="https://docs.rs/crate/iai-callgrind/">Released API Docs</a>
     |
-    <a href="https://github.com/iai-callgrind/iai-callgrind/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/gungraun/gungraun/blob/main/CHANGELOG.md">Changelog</a>
 </div>
 <br>
 <div align="center">
-    <a href="https://github.com/iai-callgrind/iai-callgrind/actions/workflows/cicd.yml">
-        <img src="https://github.com/iai-callgrind/iai-callgrind/actions/workflows/cicd.yml/badge.svg" alt="GitHub branch checks state"/>
+    <a href="https://github.com/gungraun/gungraun/actions/workflows/cicd.yml">
+        <img src="https://github.com/gungraun/gungraun/actions/workflows/cicd.yml/badge.svg" alt="GitHub branch checks state"/>
     </a>
     <a href="https://crates.io/crates/iai-callgrind">
         <img src="https://img.shields.io/crates/v/iai-callgrind.svg" alt="Crates.io"/>
@@ -36,22 +46,22 @@ Iai-Callgrind is integrated in [Bencher].
 
 Iai-Callgrind is:
 
-- __Precise__: High-precision measurements of `Instruction` counts and many
+- **Precise**: High-precision measurements of `Instruction` counts and many
   other metrics allow you to reliably detect very small optimizations and
   regressions of your code.
-- __Consistent__: Iai-Callgrind can take accurate measurements even in
+- **Consistent**: Iai-Callgrind can take accurate measurements even in
   virtualized CI environments and make them comparable between different systems
   completely negating the noise of the environment.
-- __Fast__: Each benchmark is only run once, which is usually much faster than
+- **Fast**: Each benchmark is only run once, which is usually much faster than
   benchmarks which measure execution and wall-clock time. Benchmarks measuring
   the wall-clock time have to be run many times to increase their accuracy,
   detect outliers, filter out noise, etc.
-- __Visualizable__: Iai-Callgrind generates a Callgrind (DHAT, ...) profile of
+- **Visualizable**: Iai-Callgrind generates a Callgrind (DHAT, ...) profile of
   the benchmarked code and can be configured to create flamegraph-like charts
   from Callgrind metrics. In general, all Valgrind-compatible tools like
   [callgrind_annotate][Callgrind Annotate], [kcachegrind] or `dh_view.html` and
   others to analyze the results in detail are fully supported.
-- __Easy__: The API for setting up benchmarks is easy to use and allows you to
+- **Easy**: The API for setting up benchmarks is easy to use and allows you to
   quickly create concise and clear benchmarks. Focus more on profiling and your
   code than on the framework.
 
@@ -62,9 +72,9 @@ details.
 
 To get started read the [Guide] and see some introductory examples in [Quickstart
 for library
-benchmarks](https://iai-callgrind.github.io/iai-callgrind/latest/html/benchmarks/library_benchmarks/quickstart.html)
+benchmarks](https://gungraun.github.io/gungraun/0.16.1/html/benchmarks/library_benchmarks/quickstart.html)
 or [Quickstart for binary
-benchmarks](https://iai-callgrind.github.io/iai-callgrind/latest/html/benchmarks/binary_benchmarks/quickstart.html)
+benchmarks](https://gungraun.github.io/gungraun/0.16.1/html/benchmarks/binary_benchmarks/quickstart.html)
 
 ## Design philosophy and goals
 
@@ -81,7 +91,7 @@ default settings so you can focus more on profiling and your code!
 ## How far are we?
 
 Iai-Callgrind is in a mature development stage and is already [in
-use](https://github.com/iai-callgrind/iai-callgrind/network/dependents).
+use](https://github.com/gungraun/gungraun/network/dependents).
 Nevertheless, you may experience big changes between a minor version bump. With
 the release of `0.14.0`, almost all `Callgrind` capabilities are implemented
 including benchmarking of multi-threaded and multi-process applications. Using
@@ -114,7 +124,7 @@ You have an idea for a new feature, are missing a functionality or have found a
 bug?
 
 Please don't hesitate to [open an
-issue](https://github.com/iai-callgrind/iai-callgrind/issues).
+issue](https://github.com/gungraun/gungraun/issues).
 
 Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in the work by you shall be dual licensed as in
@@ -169,19 +179,11 @@ We have included the original license where we made use of the original header
 files.
 
 [Api Docs]: https://docs.rs/iai-callgrind/latest/iai_callgrind/
-
 [Bencher]: https://bencher.dev/learn/benchmarking/rust/iai/
-
-[Guide]: https://iai-callgrind.github.io/iai-callgrind/
-
-[Comparison.iai]: https://iai-callgrind.github.io/iai-callgrind/latest/html/comparison/iai.html
-
+[Guide]: https://gungraun.github.io/gungraun/0.16.1/html/
+[Comparison.iai]: https://gungraun.github.io/gungraun/0.16.1/html/comparison/iai.html
 [kcachegrind]: https://kcachegrind.github.io/html/Home.html
-
 [Valgrind]: https://valgrind.org/
-
 [Valgrind Client Request Mechanism]: https://valgrind.org/docs/manual/manual-core-adv.html#manual-core-adv.clientreq
-
 [Callgrind Manual]: https://valgrind.org/docs/manual/cl-manual.html
-
 [Callgrind Annotate]: https://valgrind.org/docs/manual/cl-manual.html#cl-manual.callgrind_annotate-options

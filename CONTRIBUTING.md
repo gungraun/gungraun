@@ -79,22 +79,22 @@ file:
 {
     "settings": {
         "rust-analyzer.check.overrideCommand": [
-          "cargo",
-          "+stable",
-          "clippy",
-          "--message-format=json",
-          "--all-features",
-          "--all-targets",
-          "--workspace"
+            "cargo",
+            "+stable",
+            "clippy",
+            "--message-format=json",
+            "--all-features",
+            "--all-targets",
+            "--workspace"
         ],
         "rust-analyzer.rustfmt.overrideCommand": [
-          "rustfmt",
-          "+nightly",
-          "--edition",
-          "2021",
-          "--emit",
-          "stdout"
-        ],
+            "rustfmt",
+            "+nightly",
+            "--edition",
+            "2021",
+            "--emit",
+            "stdout"
+        ]
     }
 }
 ```
@@ -223,4 +223,4 @@ If there are any outstanding questions about contributing to iai-callgrind, they
 can be asked on the [iai-callgrind issue
 tracker](https://github.com/iai-callgrind/iai-callgrind/issues).
 
-[Guide]: https://iai-callgrind.github.io/iai-callgrind/
+[Guide]: https://gungraun.github.io/gungraun/latest/html/

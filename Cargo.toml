@@ -13,10 +13,10 @@ resolver = "2"
 [workspace.package]
 categories = ["development-tools::profiling", "development-tools::testing"]
 edition = "2021"
-homepage = "https://github.com/iai-callgrind/iai-callgrind"
+homepage = "https://github.com/gungraun/gungraun"
 keywords = ["iai", "benchmark", "callgrind", "valgrind"]
 license = "Apache-2.0 OR MIT"
-repository = "https://github.com/iai-callgrind/iai-callgrind"
+repository = "https://github.com/gungraun/gungraun"
 rust-version = "1.74.1"
 version = "0.16.2"
 

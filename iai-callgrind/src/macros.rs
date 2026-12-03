@@ -163,7 +163,7 @@ macro_rules! binary_benchmark_attribute {
 /// options](https://valgrind.org/docs/manual/cl-manual.html#cl-manual.options).
 ///
 /// For an in-depth description of library benchmarks and more examples see the
-/// [guide](https://iai-callgrind.github.io/iai-callgrind/latest/html/benchmarks/library_benchmarks.html).
+/// [guide](https://gungraun.github.io/gungraun/latest/html/benchmarks/library_benchmarks.html).
 ///
 /// # Binary Benchmarks
 ///

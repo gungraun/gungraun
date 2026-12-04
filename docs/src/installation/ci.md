@@ -119,7 +119,23 @@ Speed up installation by using [binstall] with the
 For manual Valgrind installation options, see
 [Prerequisites](./prerequisites.md).
 
+## Third-Party Integrations
+
+The following projects also integrate Gungraun into CI pipelines. They are
+maintained independently of Gungraun, and listing them here does not imply
+ongoing verification by us:
+
+- [Bencher][bencher]: a continuous benchmarking platform that helps software
+  engineers and agents catch performance regressions before they merge, with a
+  `rust_gungraun` adapter that ingests Gungraun's benchmarking output.
+- [rust-bench-compare-action][rust-bench-compare-action]: a GitHub Action that
+  runs Gungraun or Criterion benchmarks on the base and head commits of a pull
+  request and posts a comparison comment.
+
+[bencher]: https://bencher.dev/learn/benchmarking/rust/gungraun/
 [binstall]: https://github.com/cargo-bins/cargo-binstall
 [install-action]: https://github.com/taiki-e/install-action
+[rust-bench-compare-action]:
+    https://github.com/wcampbell0x2a/rust-bench-compare-action
 [setup-gungraun]: https://github.com/gungraun/setup-gungraun
 [valgrind-builder]: https://github.com/gungraun/valgrind-builder

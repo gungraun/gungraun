@@ -8,8 +8,9 @@
 > [gungraun](https://github.com/gungraun/gungraun) from version 0.17.0 onwards.
 > See the [migration
 > checklist](https://github.com/gungraun/gungraun/blob/main/CHANGELOG.md#0170---2025-09-21)
-> in the gungraun changelog. This release contains no notable code changes: it
-> only fixes broken documentation links and marks the crate end-of-life.
+> in the gungraun changelog. This last iai-callgrind release (v0.16.2) contains
+> no notable code changes: it only fixes broken documentation links and marks
+> the iai-callgrind crate end-of-life.
 
 <h1 align="center">Iai-Callgrind</h1>
 

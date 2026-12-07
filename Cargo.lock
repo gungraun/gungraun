@@ -815,6 +815,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "gungraun-parsers"
+version = "0.20.1"
+dependencies = [
+ "env_logger",
+ "indexmap",
+ "log",
+ "polonius-the-crab",
+ "pretty_assertions",
+ "regex",
+ "rstest",
+ "serde",
+ "serde_json",
+ "serde_test",
+ "simplematch",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "gungraun-runner"
 version = "0.20.1"
 dependencies = [

@@ -1,6 +1,6 @@
 #!/bin/bash -eux
 
-# spell-checker: ignore waitretry connrefused
+# spell-checker: ignore waitretry connrefused unhold
 
 # This script is intended to be run on an ubuntu runner in the github ci
 
@@ -10,7 +10,7 @@ valgrind_version="${1:-3.28.0}"
 ubuntu_version="ubuntu-$(lsb_release -r | awk '{print $2}')"
 archive_name="valgrind-${valgrind_version}-x86_64-${ubuntu_version}.tar.gz"
 
-# Don't install a newer libc6 version than the one that is already installed.
+# Prefer the libc6-dbg package of the already installed libc6 version over a libc6 upgrade.
 # Updating it without a restart might not be the safest thing to do. We just
 # need the fitting libc6-dbg package which is required for example for the
 # memcheck tool.
@@ -58,8 +58,12 @@ else
 fi
 
 if [[ "${libc6_dbg_installed}" == false ]]; then
-  echo "ERROR: unable to install libc6-dbg=${libc_version} from the live archive or snapshots: ${snapshot_dates[*]}" >&2
-  exit 1
+  # Last resort: snapshot.ubuntu.com is unreliable (5xx) and a missing libc6-dbg fails
+  # the whole job. The runner is throwaway, so accept the libc6 upgrade.
+  # shortcut: the newer libc6 may shift benchmark metrics; self-host libc6-dbg if it does.
+  echo "WARN: libc6-dbg=${libc_version} not found in the live archive or snapshots, upgrading libc6 instead" >&2
+  sudo apt-mark unhold libc6
+  sudo apt-get install --update --assume-yes --no-install-recommends libc6-dbg
 fi
 
 base_url="https://github.com/gungraun/valgrind-builder/releases/latest/download"

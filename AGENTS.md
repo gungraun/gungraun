@@ -78,6 +78,17 @@ gungraun/
   `crates/gungraun-runner/src/error.rs`; reserve `JobError(anyhow::Error)` for
   internal jobs.
 
+## AI Contributions
+
+Follow "Use of AI tools" in `CONTRIBUTING.md`:
+
+- End every pull request and issue description you draft with
+  `AI usage: <tool and model>, <what it did>`.
+- Add `Assisted-by: <model>` to commits where you wrote a substantial part of
+  the change.
+- Hand pull requests, issues, comments and commits to the human as drafts; the
+  human reviews and submits them.
+
 ## Anti-Patterns
 
 - Do not invoke direct `cargo` commands when an equivalent `just` recipe exists.

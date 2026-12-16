@@ -27,16 +27,24 @@ All notable changes need to be added to the [CHANGELOG][changelog].
 
 ## Use of AI tools
 
-We adhere to the [rust-analyzer] policy:
+You may use AI tools to contribute to Gungraun if you follow these rules:
 
-AI tool use is not discouraged on the gungraun codebase, as long as it meets our
-quality standards. We kindly ask you to disclose usage of AI tools in your
-contributions. If you used them without disclosing it, we may reject your
-contribution on that basis alone due to the assumption that you have, most
-likely, not reviewed your own submission (so why should we?).
+1. **Disclose AI use.** Say which AI tools you used and what they did.
+    - End every pull request and issue description with a line
+      `AI usage: <model>, <what it did>`, or `AI usage: none`. The templates
+      already contain this line.
+    - Add a trailer `Assisted-by: <model>` to every commit in which an AI tool
+      wrote a substantial part of the change.
+2. **Stay responsible.** You are the author of everything you submit, no matter
+   which tool produced it. Understand every change, run the tests yourself and
+   answer review questions yourself.
+3. **Keep a human in the loop.** We don't accept pull requests, issues, comments
+   or commits that an AI tool or agent wrote and submitted on its own. An AI
+   draft is fine if you review it, edit it as needed and submit it yourself.
 
-We may still reject AI-assisted contributions if we deem the quality of the
-contribution to be unsatisfactory.
+We may close contributions that break these rules without further review. We may
+still reject AI-assisted contributions if we think their quality is not good
+enough.
 
 ## How to get started
 
@@ -234,5 +242,3 @@ be asked on the [gungraun issue tracker][gungraun-issues].
     https://github.com/gungraun/gungraun/labels/good%20first%20issue
 [gungraun-pull]: https://github.com/gungraun/gungraun/pulls
 [just]: https://github.com/casey/just
-[rust-analyzer]:
-    https://github.com/rust-lang/rust-analyzer/blob/master/CONTRIBUTING.md

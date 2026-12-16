@@ -16,7 +16,13 @@ archive_name="valgrind-${valgrind_version}-x86_64-${ubuntu_version}.tar.gz"
 # memcheck tool.
 sudo apt-mark hold libc6
 libc_version="$(dpkg-query -W -f='${Version}' libc6)"
-sudo apt-get update
+
+# The runner image's packages.microsoft.com source intermittently answers 403, which fails
+# `apt-get update` (https://github.com/actions/runner-images/issues/9733). Nothing installed here
+# comes from it, so drop it. `grep` exits non-zero when nothing matches, hence the `|| true`.
+{ grep -l -r packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null || true; } |
+  xargs -r sudo rm -f
+sudo apt-get -o Acquire::Retries=3 update
 
 install_libc6_dbg() {
   sudo apt-get install --update --assume-yes --no-install-recommends \

@@ -43,3 +43,8 @@ OS and architecture: ...
 ## Additional context
 
 Add any other context about the problem here.
+
+<!-- Required, see "Use of AI tools" in CONTRIBUTING.md: "none", or the AI tools
+and models you used and what they did. -->
+
+AI usage:

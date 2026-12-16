@@ -32,6 +32,7 @@ jobs:
             valgrind_requests:
               - 'crates/valgrind-requests/**'
               - 'crates/valgrind-requests-tests/**'
+              - '.github/workflows/valgrind_requests.yml'
       - id: config
         run: |
           {

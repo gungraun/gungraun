@@ -18,18 +18,28 @@ jobs:
   build:
     name: Build with feature powerset
     runs-on: ${{ matrix.os }}
+    # Entries with `required: false` may fail without failing the run. The macOS arm64 runners
+    # are frequently unavailable due to capacity constraints.
+    continue-on-error: ${{ !matrix.required }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - toolchain: "1.88.0" # MSRV
             os: ubuntu-latest
+            required: true
           - toolchain: stable
             os: ubuntu-latest
+            required: true
           - toolchain: nightly
             os: ubuntu-latest
+            required: true
+          - toolchain: stable
+            os: macos-26-intel
+            required: true
           - toolchain: stable
             os: macos-26
+            required: false
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
@@ -45,7 +55,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: ./scripts/install_valgrind.sh "$VALGRIND_VERSION"
       - name: Install valgrind
-        if: matrix.os == 'macos-26'
+        if: startsWith(matrix.os, 'macos-')
         run: |
           brew tap LouisBrunner/valgrind
           brew install --HEAD LouisBrunner/valgrind/valgrind
@@ -79,6 +89,9 @@ jobs:
   test_linux:
     name: Run valgrind requests tests on linux targets
     needs: [build, test_basic]
+    # Run even if a `build` entry was cancelled, for example when no macOS arm64 runner was
+    # acquired. A cancelled `needs` job would otherwise skip this job.
+    if: ${{ !cancelled() && needs.test_basic.result == 'success' && needs.build.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:
@@ -115,6 +128,7 @@ jobs:
     name: Run client request tests on freebsd targets
     runs-on: ubuntu-latest
     needs: [build, test_basic]
+    if: ${{ !cancelled() && needs.test_basic.result == 'success' && needs.build.result != 'failure' }}
     steps:
       - uses: actions/checkout@v7
       - uses: cross-platform-actions/action@v1
@@ -148,13 +162,18 @@ jobs:
   test_macos:
     name: Run client request tests on macos targets
     needs: [build, test_basic]
+    if: ${{ !cancelled() && needs.test_basic.result == 'success' && needs.build.result != 'failure' }}
     runs-on: ${{ matrix.os }}
+    # See the `build` job
+    continue-on-error: ${{ !matrix.required }}
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - macos-26
-          - macos-15-intel
+        include:
+          - os: macos-26-intel
+            required: true
+          - os: macos-26
+            required: false
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -174,6 +193,7 @@ jobs:
     name: Run client request tests on omnios/illumos/solaris targets
     runs-on: ubuntu-latest
     needs: [build, test_basic]
+    if: ${{ !cancelled() && needs.test_basic.result == 'success' && needs.build.result != 'failure' }}
     steps:
       - uses: actions/checkout@v7
       - uses: cross-platform-actions/action@v1

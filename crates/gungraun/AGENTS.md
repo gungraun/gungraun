@@ -1,49 +1,50 @@
-# Gungraun Public API Crate
+# gungraun
 
-**Scope:** User-facing benchmark facade, macro-generated harness transport, and
-feature-gated re-exports. The root `AGENTS.md` covers workspace-wide build,
-test, and style rules.
+**Scope:** user-facing benchmark API and the harness side of the runner handoff.
+
+## Overview
+
+The public facade: config builders, group and `main!` macros, and re-exported
+runner `api` enums. The generated harness collects benchmark metadata and hands
+it to `gungraun-runner`, which re-executes the harness with `--gungraun-run` for
+library benchmarks and binary-benchmark setup/teardown.
 
 ## Where To Look
 
-| Task               | Location                                                       | Notes                                                                            |
-| ------------------ | -------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Public facade      | `src/lib.rs`                                                   | Prelude, feature-gated modules, macro and enum re-exports                        |
-| Library config     | `src/lib_bench.rs`                                             | `LibraryBenchmarkConfig` builder wrapping `__internal` types                     |
-| Binary config      | `src/bin_bench.rs`                                             | `BinaryBenchmarkConfig`, `Command`, `Bench`, `BinaryBenchmark`, `Delay` builders |
-| Shared tools       | `src/common.rs`                                                | `Callgrind`, `Dhat`, `Sandbox`, `OutputFormat`, `PerfRunMode`, etc.              |
-| Runner transport   | `src/__internal/mod.rs`                                        | `Runner` spawns `gungraun-runner`; macro metadata structs; internal re-exports   |
-| Macro glue         | `src/macros.rs`                                                | `main!`, `library_benchmark_group!`, `binary_benchmark_group!` re-exports        |
-| Compile-fail tests | `tests/ui_tests.rs`                                            | `trybuild`-based UI tests; requires `__ui_tests` feature                         |
-| UI fixtures        | `tests/ui/lib_bench/`, `tests/ui/bin_bench/`, `tests/ui/both/` | Macro validation cases                                                           |
-| Macro tests        | `tests/macros/`                                                | Expansion and integration tests                                                  |
+| Task                  | Location                                                    | Notes                                                 |
+| --------------------- | ----------------------------------------------------------- | ----------------------------------------------------- |
+| Library config        | `src/lib_bench.rs`                                          | `LibraryBenchmarkConfig` wraps `__internal` types     |
+| Binary config         | `src/bin_bench.rs`                                          | Command, bench and setup/teardown builders            |
+| Runner handoff        | `src/__internal/mod.rs`                                     | `Runner`, macro metadata structs, `LIBRARY_VERSION`   |
+| Group and main macros | `src/macros.rs`                                             | `main!` encodes metadata with bincode's legacy config |
+| Compile-fail tests    | `tests/ui_tests.rs`, `tests/ui/{lib_bench,bin_bench,both}/` | `trybuild`; needs the internal `__ui_tests` feature   |
 
 ## Conventions
 
-- `default` feature enables the full benchmark API. `perf` or `perf_stubs` is
-  mandatory. `stubs` exposes `client_requests` (Valgrind client requests). `act`
-  enables active Valgrind instrumentation.
-- Public structs wrap `gungraun`'s internal runner types; enums from
-  `gungraun_runner::api` are re-exported directly at the `gungraun` crate root.
-- `__internal::Runner` encodes benchmark metadata via `bincode`, then spawns
-  `gungraun-runner` over stdin. This is the sole bridge between macro-generated
-  harnesses and the runner.
-- The runner re-executes the benchmark harness to run library benchmarks and
-  binary benchmark setup/teardown. Harness startup must support both metadata
-  collection and runner-directed execution.
-- `prelude` contains the most common macros and config structs. Use
-  `#[doc(no_inline)]` on re-exports so docs show the original source location.
-- Feature-gate every public item. `__internal` is `#[doc(hidden)]` and must
-  never appear in user-facing docs.
+- `perf` or `perf_stubs` is mandatory (`compile_error!` otherwise); check
+  feature combinations with `just build-hack`.
+- `stubs` exposes `client_requests`; `act` enables active Valgrind
+  instrumentation. Keep `cachegrind` a weak `gungraun-macros?/cachegrind`
+  dependency.
+- Public structs wrap `__internal::Internal*` types. Only runner `api` enums are
+  re-exported directly; `PerfMetric` is the one struct exception.
+- Harness startup must support both metadata collection and runner-directed
+  `--gungraun-run` execution.
+- `$crate::__internal::*` paths used by generated code and the `--gungraun-run`
+  protocol change in lockstep with `gungraun-macros` and the runner.
+- Prelude re-exports carry `#[doc(no_inline)]`.
+- Feature-gate every public item. `__internal` is `#[doc(hidden)]`.
+- Doc examples that need client requests use
+  `#[cfg_attr(not(feature = "stubs"), doc = "```rust,ignore")]`.
 
 ## Anti-Patterns
 
-- Do not re-export `gungraun-runner` structs directly in `lib.rs`. Always wrap
-  them with a builder in `lib_bench.rs` or `bin_bench.rs`.
-- Do not use `__internal` types in public function signatures or documentation
-  examples.
-- Do not bypass the builder pattern and construct internal runner types
-  manually. The internal API is not stable.
-- Do not add public items without a corresponding feature gate. The crate is
-  heavily feature-sensitive because downstream users may only enable `stubs` or
-  `perf`.
+- Do not re-export `gungraun-runner` structs; wrap them with a builder in
+  `lib_bench.rs` or `bin_bench.rs`.
+- Do not use `__internal` types in public signatures or doc examples.
+- Do not construct internal runner types outside the builders; that API is not
+  stable.
+- Do not add public items without a feature gate; downstream users may enable
+  only `stubs` or `perf`.
+- Do not hand-edit `tests/ui/**/*.stderr`; they are golden at MSRV and
+  regenerated with `just test-ui-overwrite`.

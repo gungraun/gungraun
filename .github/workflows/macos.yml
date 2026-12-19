@@ -6,9 +6,13 @@ on:
       cargo_term_color:
         required: false
         type: string
+      valgrind_version:
+        required: false
+        type: string
 
 env:
   CARGO_TERM_COLOR: ${{ inputs.cargo_term_color }}
+  VALGRIND_VERSION: ${{ inputs.valgrind_version }}
 
 jobs:
   build_hack:
@@ -22,11 +26,12 @@ jobs:
           cache-bin: false
       - uses: taiki-e/install-action@just
       - uses: taiki-e/install-action@cargo-hack
-      - name: Build and install valgrind
+      - name: Install valgrind
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          brew tap LouisBrunner/valgrind
-          brew install --HEAD LouisBrunner/valgrind/valgrind
-          echo "VALGRIND_REQUESTS_VALGRIND_INCLUDE=$(brew --prefix)/include" >> "$GITHUB_ENV"
+          ./scripts/install_valgrind_macos.sh
+          echo "VALGRIND_REQUESTS_VALGRIND_INCLUDE=/usr/local/include" >> "$GITHUB_ENV"
       - name: Update dependencies
         run: cargo update
       - name: Build
@@ -45,11 +50,12 @@ jobs:
           cache-bin: false
       - uses: taiki-e/install-action@cargo-hack
       - uses: taiki-e/install-action@just
-      - name: Build and install valgrind
+      - name: Install valgrind
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          brew tap LouisBrunner/valgrind
-          brew install --HEAD LouisBrunner/valgrind/valgrind
-          echo "VALGRIND_REQUESTS_VALGRIND_INCLUDE=$(brew --prefix)/include" >> "$GITHUB_ENV"
+          ./scripts/install_valgrind_macos.sh
+          echo "VALGRIND_REQUESTS_VALGRIND_INCLUDE=/usr/local/include" >> "$GITHUB_ENV"
       - name: Build all tests with the feature powerset
         run: just build-tests-hack
       - name: Run the tests

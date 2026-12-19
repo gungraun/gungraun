@@ -18,28 +18,28 @@ repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
 
+[package.metadata.docs.rs]
+features = ["stubs", "perf"]
+rustdoc-args = ["--cfg", "docsrs"]
+
 [features]
-__ui_tests = ["perf"]
-act = ["stubs", "valgrind-requests/act", "perf"]
-# TODO: Redundant feature. Remove in the next minor release and move `perf` to
-# `default`
-benchmark = ["perf"]
-cachegrind = ["gungraun-macros?/cachegrind", "act"]
 default = [
-  "benchmark",
   "dep:bincode-next",
   "dep:derive_more",
   "dep:gungraun-common",
   "dep:gungraun-macros",
   "dep:nix",
+  "benchmark",
 ]
+__ui_tests = ["perf"]
+act = ["perf", "stubs", "valgrind-requests/act"]
+# TODO: Redundant feature. Remove in the next minor release and move `perf` to
+# `default`
+benchmark = ["perf"]
+cachegrind = ["act", "gungraun-macros?/cachegrind"]
 perf = ["perf_stubs"]
 perf_stubs = ["gungraun-runner/api"]
-stubs = ["valgrind-requests/stubs", "dep:cty", "perf_stubs"]
-
-[package.metadata.docs.rs]
-features = ["stubs", "perf"]
-rustdoc-args = ["--cfg", "docsrs"]
+stubs = ["dep:cty", "perf_stubs", "valgrind-requests/stubs"]
 
 [dependencies]
 bincode-next = { workspace = true, optional = true }
@@ -54,10 +54,7 @@ gungraun-macros = { path = "../gungraun-macros", version = "=0.10.1", optional =
 gungraun-runner = { path = "../gungraun-runner", version = "=0.20.1", default-features = false, features = [
   "api",
 ], optional = true }
-valgrind-requests = { path = "../valgrind-requests", version = "1", optional = true, default-features = false }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-nix = { workspace = true, features = ["process", "signal"], optional = true }
+valgrind-requests = { path = "../valgrind-requests", version = "1", default-features = false, optional = true }
 
 [dev-dependencies]
 fs_extra = { workspace = true }
@@ -66,6 +63,9 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 serial_test = { workspace = true }
 trybuild = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nix = { workspace = true, features = ["process", "signal"], optional = true }
 
 [lints]
 workspace = true

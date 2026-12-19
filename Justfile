@@ -29,7 +29,7 @@ cross|to be able to run the valgrind requests tests
 cspell|check spelling
 mdbook|build and develop the guide
 npx|to be able to run some recipes in this Justfile
-taplo|formatting of *.toml files
+tombi|formatting and linting of *.toml files
 prettier|formatting of json, yml, md, ... files'
 ide_recommends := 'Depending on your IDE you can use rust-analyzer overrides to
 adjust clippy execution to `cargo +stable clippy` and rustfmt execution to the
@@ -73,10 +73,10 @@ install-fmt-toolchain:
 fmt: install-fmt-toolchain
     cargo +{{ nightly_toolchain }} fmt --all
 
-# Check and fix format of toml files (Uses: 'taplo')
+# Check and fix format of toml files (Uses: 'tombi')
 [group('formatting')]
 fmt-toml:
-    taplo fmt
+    tombi format
 
 # Check and fix format of json and yaml files (Uses: 'prettier' or 'npx prettier')
 [group('formatting')]
@@ -92,10 +92,10 @@ fmt-all: fmt fmt-toml fmt-prettier
 check-fmt: install-fmt-toolchain
     cargo +{{ nightly_toolchain }} fmt --all --check
 
-# Check format of toml files with `taplo` (Uses: 'taplo')
+# Check format of toml files with `tombi` (Uses: 'tombi')
 [group('formatting')]
 check-fmt-toml:
-    taplo fmt --check --verbose
+    tombi format --check
 
 # Check format of json and yaml files (Uses: 'prettier' or 'npx prettier')
 [group('formatting')]
@@ -111,10 +111,15 @@ check-spelling:
 [group('formatting')]
 check-fmt-all: check-fmt check-fmt-toml check-fmt-prettier check-spelling
 
-# Run clippy (Uses 'cargo +stable')
+# Run clippy and lint toml files (Uses 'cargo +stable') (Depends on: lint-toml)
 [group('lint')]
-lint:
+lint: lint-toml
     cargo +stable clippy --all-features --all-targets -- -D warnings
+
+# Lint toml files with `tombi` (Uses: 'tombi')
+[group('lint')]
+lint-toml:
+    tombi lint
 
 # Run cargo deny check (Uses: 'cargo-deny')
 [group('dependencies')]

@@ -1,0 +1,7 @@
+[[schemas]]
+# The bundled cargo schema allows TOML v1.1 (multi-line inline tables), which the cargo of our
+# MSRV can't parse
+toml-version = "v1.0.0"
+path = "tombi://www.schemastore.org/cargo.json"
+include = ["Cargo.toml"]
+format.rules.table-keys-order.enabled = true

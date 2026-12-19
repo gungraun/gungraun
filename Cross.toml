@@ -1,16 +1,20 @@
 [target.s390x-unknown-linux-gnu]
 runner = "qemu-user"
 image = "ghcr.io/gungraun/s390x-unknown-linux-gnu:3.28.0-1"
-pre-build = ["""curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+pre-build = [
+  """curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
   sh -s -- --profile minimal -y
-  """, '''
+  """,
+  '''
   cd /project &&
   CARGO_TARGET_DIR=/target
   CARGO_TERM_COLOR=always
   CARGO_HOME="${HOME}/.cargo"
   PATH="${HOME}/.cargo/bin:$PATH"
   cargo install --path ./gungraun-runner --root /tmp
-  ''', "rm -rf ~/.cargo"]
+  ''',
+  "rm -rf ~/.cargo"
+]
 
 [target.s390x-unknown-linux-gnu.env]
 passthrough = [

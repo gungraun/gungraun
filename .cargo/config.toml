@@ -1,12 +1,12 @@
-[profile.coverage]
-inherits = "test"
-opt-level = 0
-split-debuginfo = "off"
-debug = true
-
 [profile.bench]
 debug = true
 strip = false
+
+[profile.coverage]
+inherits = "test"
+opt-level = 0
+debug = true
+split-debuginfo = "off"
 
 [profile.mdbook]
 inherits = "dev"

@@ -1,54 +1,39 @@
-# Valgrind Requests Tests
-
-Tests for the `valgrind-requests` crate's architecture-specific client request
-implementation. Not published; excluded from `just test-all`.
+# valgrind-requests-tests
 
 ## Overview
 
-These tests verify that `valgrind-requests` emits correct magic sequences and
-client requests for each supported architecture. We do not test Valgrind itself,
-only that our assembly and request encoding match what Valgrind expects.
+Tests that `valgrind-requests` emits the magic sequences and request codes
+Valgrind expects on each architecture; they do not test Valgrind itself. Native
+runs execute the test binaries directly; cross-target runs use `cross` with
+custom QEMU system images that ship Valgrind. Not published.
 
-Native tests run the test binaries directly. Cross-target tests run inside QEMU
-system images via `cross`, using custom Docker images with Valgrind
-pre-installed.
+## Where To Look
 
-## Structure
-
-| Path                            | Role                                                                               |
-| ------------------------------- | ---------------------------------------------------------------------------------- |
-| `src/bin/`                      | Test binaries (`*-reqs-test.rs`) plus `valgrind-wrapper.rs`                        |
-| `tests/common/mod.rs`           | Test harness: runner detection, fixture loading, matchers                          |
-| `tests/test_valgrind_requests/` | Per-tool test modules (valgrind, memcheck, callgrind, cachegrind, print_macros)    |
-| `tests/fixtures/`               | Target-specific stderr snapshots for cross-architecture comparison                 |
-| `build.rs`                      | Sets fixture path (`valgrind_requests_TESTS_FIXTURES`) for native vs `qemu-system` |
-| `./Cross.toml`                  | Cross target definitions with custom `ghcr.io/gungraun/...` images                 |
+| Task           | Location                        | Notes                                                       |
+| -------------- | ------------------------------- | ----------------------------------------------------------- |
+| Test harness   | `tests/common/mod.rs`           | Runner detection, fixture loading, matchers                 |
+| Per-tool tests | `tests/test_valgrind_requests/` | One module per tool                                         |
+| Output wrapper | `src/bin/valgrind-wrapper.rs`   | Runs Valgrind and normalizes its stderr                     |
+| Cross targets  | `Cross.toml` (this crate)       | Read by `just reqs-test`; the root `Cross.toml` is not used |
 
 ## Conventions
 
-- **Native path**: `cargo test -p valgrind-requests-tests --test tests` runs
-  binaries directly.
-- **Cross path**: `just reqs-test <target>` (e.g. `x86_64-unknown-linux-gnu`)
-  runs via `cross` + QEMU.
-- **Exit codes**: Test binaries exit `0` when not under Valgrind, `1` when under
-  Valgrind. Higher codes are not tested.
-- **Wrapper**: `valgrind-wrapper` invokes Valgrind, filters
-  architecture-specific output (addresses, backtraces, numbers), and emits
-  normalized stderr for fixture comparison.
-- **Fixtures**: Named `<test>.<target>.stderr` or
-  `<test>.since_<rust-version>.<target>.stderr` for per-target or per-version
-  variance.
-- **Features**: `_stubs` (default) and `_act` map to `valgrind-requests/stubs`
-  and `valgrind-requests/act`.
-- **Architecture guards**: Tests use `cfg!(target_arch)` and `cfg!(target_os)`
-  to select the correct fixture.
+- Native: `cargo test -p valgrind-requests-tests --test tests`. Cross:
+  `just reqs-test <target>` with a target from this crate's `Cross.toml`.
+- Test binaries exit `0` outside Valgrind and `1` under it.
+- Fixtures in `tests/fixtures/` are named
+  `<test>[.since_<rust-version>][.<target>].stderr`, where `<target>` is a short
+  name (`armv7`, `x86_64`, `freebsd`), not a triple.
+- `build.rs` sets `VALGRIND_REQUESTS_TESTS_FIXTURES` and
+  `VALGRIND_REQUESTS_TESTS_RUST_VERSION`.
+- Features `_stubs` (default) and `_act` map to `valgrind-requests/stubs` and
+  `valgrind-requests/act`.
+- Tests select fixtures with `cfg!(target_arch)` and `cfg!(target_os)`.
 
 ## Anti-Patterns
 
-- Do not expect `just test-all` to cover this crate; cross-target runs require
-  `cross` and Docker.
-- Do not conflate these with `gungraun-tests`; they test different layers.
-- Do not add new test binaries without updating `tests/test_valgrind_requests/`
-  and fixtures.
-- Do not assume all targets share the same stderr output; always provide a
-  target-specific fixture when output differs.
+- Do not expect `just test-all` to cover this crate; cross runs need `cross` and
+  Docker.
+- Do not add a test binary without its test module and fixtures.
+- Do not assume targets share stderr output; add a target-specific fixture when
+  it differs.

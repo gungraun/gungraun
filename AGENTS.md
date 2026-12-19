@@ -1,89 +1,80 @@
-# Gungraun Project Knowledge Base
+# Gungraun Knowledge Base
 
 Load `.opencode/AGENTS.md` too when present; it contains user-local authoring
 and search rules.
 
 ## Overview
 
-Gungraun is a Rust 2024 workspace for library and binary benchmarking with
-deterministic Valgrind tools and Linux perf. Public macros and runtime metadata
-feed a separate runner, which executes tools, interprets metrics, and emits
-summaries.
+Gungraun is a Rust workspace for library and binary benchmarks under
+deterministic Valgrind tools and Linux perf. Benchmark macros expand into a
+harness that sends benchmark metadata to a separate `gungraun-runner` process,
+which runs the tools, compares metrics and writes summaries.
 
 ## Structure
 
 ```text
-gungraun/
-|- crates/gungraun/                 # Public benchmark API and runtime transport
-|- crates/gungraun-macros/          # Attribute and main proc-macro expansion
-|- crates/gungraun-runner/          # Executable orchestration and metric processing
-|- crates/gungraun-common/          # Small shared protocol primitives
-|- crates/gungraun-summary/         # Versioned, feature-gated summary schema
-|- crates/valgrind-requests/        # no_std Valgrind client-request API
-|- crates/gungraun-tests/          # End-to-end benchmark harness and fixtures
-|- crates/valgrind-requests-tests/     # Native/cross-architecture request tests
-|- docs/                     # mdBook source and generated schema references
-|- scripts/                  # Release and repository maintenance helpers
-|- Justfile                  # Canonical developer and CI commands
-`- Cargo.toml                # Workspace members, versions, and dependencies
+.bumpversion/       # bump-my-version configs driven by `just bump`
+.dicts/custom.txt   # cspell project words; cspell.json is readonly
+hooks/              # git hooks installed by `just install-hooks`
+docs/               # mdBook guide; runner help block is generated
+scripts/            # CI and development helpers
 ```
 
 ## Where To Look
 
-| Task                  | Location                                                                     | Notes                                              |
-| --------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------- |
-| Public benchmark API  | `crates/gungraun/src/`                                                       | Prelude, benchmark groups, config, runtime handoff |
-| Attribute expansion   | `crates/gungraun-macros/src/`                                                | Parsing, validation, generated runner glue         |
-| CLI startup           | `crates/gungraun-runner/src/main.rs`                                         | Warning setup and top-level execution              |
-| Runner orchestration  | `crates/gungraun-runner/src/runner/`                                         | Bench selection, execution, sandboxing             |
-| Tool commands         | `crates/gungraun-runner/src/runner/tool/`                                    | Tool command/config/path/run lifecycle             |
-| Metrics and summaries | `crates/gungraun-runner/src/metrics/`, `crates/gungraun-runner/src/summary/` | Keep model and processing roles distinct           |
-| Shared protocol       | `crates/gungraun-common/src/`                                                | Exit and command-line transport types              |
-| Summary API/schema    | `crates/gungraun-summary/src/`, `crates/gungraun-summary/schemas/`           | Versioned public format                            |
-| Client requests       | `crates/valgrind-requests/src/`                                              | Core API, tool modules, arch assembly              |
-| System-test harness   | `crates/gungraun-tests/src/bench.rs`                                         | Runs fixtures and compares structured output       |
-| Benchmark cases       | `crates/gungraun-tests/benches/`, `crates/gungraun-tests/tests/`             | Inputs plus `.conf.yml` expectations               |
-| Cross-target tests    | `crates/valgrind-requests-tests/`                                            | QEMU/native request execution                      |
-| Build recipes         | `Justfile`                                                                   | Prefer recipes over direct tool invocations        |
-| CI matrix             | `.github/workflows/`                                                         | MSRV, platforms, formatting, tests, release        |
+| Task                       | Location                                                                                     | Notes                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Harness to runner handoff  | `crates/gungraun/src/__internal/mod.rs`, `crates/gungraun-runner/src/runner/run.rs`          | bincode over stdin; version check before anything else       |
+| Harness/runner contract    | `crates/gungraun-runner/src/api.rs`                                                          | Types shared by both sides; re-exported enums are user API   |
+| Target tool support        | `crates/gungraun-common/src/`                                                                | Compile-target detection; `SupportedTools` wire format       |
+| Summary format             | `crates/gungraun-runner/src/summary/model.rs`, `crates/gungraun-summary/`                    | Runner owns the current model; summary crate versions it     |
+| Benchmark system tests     | `crates/gungraun-tests/`                                                                     | `.conf.yml` cases with checked-in expectations               |
+| Cross-target request tests | `crates/valgrind-requests-tests/`                                                            | `cross` + QEMU; outside `just test-all`                      |
+| CI gates                   | `.github/workflows/basic.yml`, `.github/workflows/common.yml`, `.github/workflows/linux.yml` | Format, lint, deny, minimal versions, schema, docs, UI tests |
 
 ## Code Map
 
-| Symbol               | Type          | Location                                  | Role                                             |
-| -------------------- | ------------- | ----------------------------------------- | ------------------------------------------------ |
-| `Runner`             | runtime API   | `crates/gungraun/src/__internal/mod.rs`   | Transfers macro-generated benchmark metadata     |
-| `library_benchmark`  | proc macro    | `crates/gungraun-macros/src/lib.rs`       | Expands library benchmark declarations           |
-| `binary_benchmark`   | proc macro    | `crates/gungraun-macros/src/lib.rs`       | Expands binary benchmark declarations            |
-| `main`               | entry point   | `crates/gungraun-runner/src/main.rs`      | Starts runner and prints deferred warnings       |
-| `Tool`               | runner model  | `crates/gungraun-runner/src/runner/tool/` | Configures and invokes Valgrind tools or perf    |
-| `SystemTestRunner`   | test harness  | `crates/gungraun-tests/src/bench.rs`      | Executes benchmark fixtures and validates output |
-| `do_client_request!` | request macro | `crates/valgrind-requests/src/lib.rs`     | Encodes architecture-specific Valgrind requests  |
-| `v6`                 | schema module | `crates/gungraun-summary/src/lib.rs`      | Current public summary representation            |
+| Symbol                                  | Type       | Location                                      | Role                                                  |
+| --------------------------------------- | ---------- | --------------------------------------------- | ----------------------------------------------------- |
+| `library_benchmark`, `binary_benchmark` | proc macro | `crates/gungraun-macros/src/lib.rs`           | Expand benchmark functions into harness metadata      |
+| `main!`                                 | macro      | `crates/gungraun/src/macros.rs`               | Generates the harness `main`; encodes metadata        |
+| `Runner`                                | struct     | `crates/gungraun/src/__internal/mod.rs`       | Spawns `gungraun-runner` and writes metadata to stdin |
+| `run`                                   | function   | `crates/gungraun-runner/src/runner/run.rs`    | Runner entry: CLI, `compare_versions`, dispatch       |
+| `Tool`                                  | enum       | `crates/gungraun-runner/src/api.rs`           | Valgrind tool or perf selection                       |
+| `SCHEMA_VERSION`                        | const      | `crates/gungraun-runner/src/summary/model.rs` | Current summary schema version                        |
+| `SystemTestRunner`                      | struct     | `crates/gungraun-tests/src/bench/runner.rs`   | Runs system-test cases and asserts their output       |
+| `do_client_request!`                    | macro      | `crates/valgrind-requests/src/lib.rs`         | Architecture-specific Valgrind client request         |
 
 ## Conventions
 
-- Rust edition 2024; workspace MSRV is 1.88.0.
-- Follow `rustfmt.toml`: Unix newlines, 100-character comments,
-  module-granularity imports, and `StdExternalCrate` grouping.
-- Import order is standard library, external crates, then workspace modules;
-  sort imports and module declarations alphabetically.
-- Co-locate unit tests in `mod tests`; use crate `tests/` for integration tests.
-- Runner integration behavior is primarily exercised through `gungraun-tests`.
-- Public items exposed by feature-gated `api`, `summary`, or `schema` modules
-  are semver-sensitive. Most other `gungraun-runner` visibility is
-  workspace-internal.
+- Use `#[expect(...)]`, not `#[allow(...)]`: the workspace sets
+  `allow_attributes = "warn"` and pedantic Clippy, and `just lint` denies
+  warnings.
+- Item and module order is enforced by Clippy `arbitrary_source_item_ordering`
+  (`.clippy.toml`); imports are grouped std, external crates, then `crate`.
+- Every public item has rustdoc (`#![warn(missing_docs)]`).
+- Edition 2024; the MSRV is `msrv` in the `Justfile` and `rust-version` in
+  `Cargo.toml`.
+- Co-locate unit tests in `mod tests`; integration tests go in the crate's
+  `tests/`. Runner behaviour is exercised mainly through `gungraun-tests`.
+- Macro syntax is the stable user API. Runner `api` types are version-coupled to
+  `gungraun` and do not follow semver; every notable change needs a version
+  bump.
 - Summary JSON omits `Option::None` fields; the fixed two-element `baselines`
-  tuple is the sole exception and uses `null` for absent positions.
-- Use typed library errors. Runner user-facing errors flow through
-  `crates/gungraun-runner/src/error.rs`; reserve `JobError(anyhow::Error)` for
-  internal jobs.
+  tuple is the exception and uses `null` for absent positions.
+- Use typed library errors. Runner user-facing errors live in
+  `crates/gungraun-runner/src/error.rs`; `Error::JobError` is for internal job
+  failures.
+- Every notable change gets a `CHANGELOG.md` entry.
+- New words for cspell go in `.dicts/custom.txt` or an inline
+  `spell-checker: ignore` comment.
 
 ## AI Contributions
 
 Follow "Use of AI tools" in `CONTRIBUTING.md`:
 
 - End every pull request and issue description you draft with
-  `AI usage: <tool and model>, <what it did>`.
+  `AI usage: <model>, <what it did>`, or `AI usage: none`.
 - Add `Assisted-by: <model>` to commits where you wrote a substantial part of
   the change.
 - Hand pull requests, issues, comments and commits to the human as drafts; the
@@ -91,42 +82,47 @@ Follow "Use of AI tools" in `CONTRIBUTING.md`:
 
 ## Anti-Patterns
 
-- Do not invoke direct `cargo` commands when an equivalent `just` recipe exists.
-- Do not edit `Cargo.lock` manually or add dependencies without approval.
-- Do not update expected benchmark output before checking that the behavior
-  change is intentional.
-- Do not collapse runner metric data models and processing logic into one layer.
-- Do not make `valgrind-requests` feature `act` imply `alloc`; active
-  no-allocation builds are supported.
-- Do not require allocation for core `CStr`-based client requests.
-- Do not remove `TODO`, `FIXME`, `WARNING`, or `HACK` markers without resolving
-  and testing the underlying issue.
+- Do not invoke `cargo` directly when an equivalent `just` recipe exists.
+- Do not edit version numbers by hand; `just bump` rewrites the exact `=` pins,
+  `LIBRARY_VERSION`, README and docs together.
+- Do not edit `Cargo.lock` manually or add dependencies without approval;
+  `just deny` allows crates.io sources and listed licenses only.
+- Do not hand-edit the runner help block in `docs/src/cli_and_env/basics.md`;
+  regenerate it with `just book-update-help`.
+- Do not update expected test output before checking that the behaviour change
+  is intentional.
 
 ## Commands
 
 ```bash
-just fmt                          # Rust formatting; pinned nightly toolchain
-just fmt-prettier                 # JSON, YAML, and Markdown formatting
-just check-fmt-all                # All formatting checks
-just lint                         # Stable Clippy
+just fmt                          # Rust formatting on the pinned nightly
+just fmt-prettier                 # JSON, YAML and Markdown formatting
+just check-fmt-all                # rustfmt, taplo, prettier and cspell checks
+just lint                         # Clippy, all features and targets
 just test <package_name>          # One workspace package
 just test-all                     # Main workspace suite
 just test-ui                      # Compile-fail tests at MSRV
 just test-doc                     # Documentation tests
+just build-docs                   # Rustdoc as CI builds it
 just system-test <bench_name>     # One benchmark system test
-just system-test-all              # All benchmark system tests
-just build-hack-valgrind-requests # Feature-power-set request builds
+just reqs-test <target>           # Cross-target client request tests
+just schema-gen-diff              # Check the latest summary schema is current
+just install-hooks                # pre-commit and pre-push hooks
 ```
 
 ## Notes
 
 - `just test-all` excludes valgrind-requests tests and benchmark system tests;
   run their dedicated recipes when changing those domains.
-- `stubs` is the minimum `valgrind-requests` API feature. `act` implies `stubs`;
-  `alloc` only enables allocation-backed conveniences.
+- The hooks run `check-fmt-all` and `lint` before commit, and `test-all`,
+  `build-docs` and `schema-gen-diff` before push.
 - Run `just fmt-prettier` after editing any `AGENTS.md` file.
-- The default toolchain is pinned to `stable` via `rust-toolchain.toml`;
-  `just fmt` and the coverage recipes run on the nightly pinned via
-  `nightly_toolchain` in the `Justfile`.
-- Schema generation, benchmark expectation overwrite, cross-target request
-  tests, mdBook, and release recipes are documented in `Justfile`.
+- The default toolchain is `stable` (`rust-toolchain.toml`). `just fmt`,
+  `test-cov` and `test-cov-runner` use `nightly_toolchain`; `test-cov-all`
+  defaults to `msrv`.
+- docs.rs builds with `--features stubs` and no Valgrind headers.
+- Guide Rust blocks start with `# extern crate gungraun;`; run `just book-tests`
+  after changing them.
+- Releases run from `.github/workflows/release.yml`, which fails without a
+  `## [<version>]` heading in `CHANGELOG.md`.
+- `VISION.md` is a wishlist, not a plan.

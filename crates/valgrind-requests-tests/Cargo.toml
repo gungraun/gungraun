@@ -8,25 +8,22 @@ keywords.workspace = true
 license.workspace = true
 name = "valgrind-requests-tests"
 publish = false
-readme = "../README.md"
+readme = "../../README.md"
 rust-version.workspace = true
 version = "0.1.0"
 
-[build-dependencies]
-fs_extra = { workspace = true }
-
 [features]
+default = ["_stubs"]
 _act = ["valgrind-requests/act"]
 _stubs = ["valgrind-requests/stubs"]
-default = ["_stubs"]
 
 [dependencies]
 cty = { workspace = true }
 regex = { workspace = true }
 shlex = { workspace = true }
 valgrind-requests = { path = "../valgrind-requests", default-features = false, features = [
-  "stubs",
   "std",
+  "stubs",
 ] }
 
 [dev-dependencies]
@@ -37,6 +34,9 @@ rstest = { workspace = true }
 tempfile = { workspace = true }
 valgrind-requests = { path = "../valgrind-requests" }
 version-compare = { workspace = true }
+
+[build-dependencies]
+fs_extra = { workspace = true }
 
 [lints]
 workspace = true

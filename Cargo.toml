@@ -1,25 +1,25 @@
 # spell-checker: ignore polonius
 [workspace]
+resolver = "3"
 members = [
   "crates/gungraun",
   "crates/gungraun-common",
-  "crates/gungraun-runner",
   "crates/gungraun-macros",
+  "crates/gungraun-runner",
   "crates/gungraun-summary",
-  "crates/valgrind-requests",
   "crates/gungraun-tests",
+  "crates/valgrind-requests",
   "crates/valgrind-requests-tests",
 ]
-resolver = "3"
 
 [workspace.package]
-categories = ["development-tools::profiling", "development-tools::testing"]
-edition = "2024"
-keywords = ["performance", "benchmark", "profiling", "valgrind", "callgrind"]
-license = "Apache-2.0 OR MIT"
-repository = "https://github.com/gungraun/gungraun"
-rust-version = "1.88.0"
 version = "0.20.1"
+edition = "2024"
+rust-version = "1.88.0"
+repository = "https://github.com/gungraun/gungraun"
+license = "Apache-2.0 OR MIT"
+keywords = ["benchmark", "callgrind", "performance", "profiling", "valgrind"]
+categories = ["development-tools::profiling", "development-tools::testing"]
 
 [workspace.dependencies]
 anyhow = { version = "1.0.46" }
@@ -46,7 +46,7 @@ fundu = { version = "2" }
 glob = { version = "0.3" }
 indexmap = { version = "2.2.3", features = ["serde"] }
 inferno = { version = "0.12", default-features = false, features = [
-  'multithreaded',
+  "multithreaded",
 ] }
 itertools = { version = "0.15" }
 jiff = { version = "1" }
@@ -76,7 +76,7 @@ shlex = { version = "2.0" }
 simplematch = "0.3"
 statrs = { version = "0.18" }
 strum = { version = "0.28" }
-syn = { version = "3.0.3", features = ["full", "extra-traits"] }
+syn = { version = "3.0.3", features = ["extra-traits", "full"] }
 tempfile = { version = "3.10.0" }
 tera = { version = "2.1.0" }
 thiserror = { version = "2.0.3" }
@@ -87,6 +87,7 @@ which = { version = ">=5, <9" }
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
+
 allow_attributes = "warn"
 arbitrary_source_item_ordering = "warn"
 assertions_on_result_states = "warn"
@@ -135,8 +136,8 @@ pathbuf_init_then_push = "warn"
 precedence_bits = "warn"
 pub_without_shorthand = "warn"
 rc_mutex = "warn"
-redundant_else = "allow"
 redundant_clone = "warn"
+redundant_else = "allow"
 redundant_pub_crate = "warn"
 redundant_type_annotations = "warn"
 ref_patterns = "warn"

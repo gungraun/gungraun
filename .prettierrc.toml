@@ -4,5 +4,6 @@
 
 [[overrides]]
 files = "*.md"
+
 [overrides.options]
 proseWrap = "always"

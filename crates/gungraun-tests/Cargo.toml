@@ -10,45 +10,13 @@ keywords.workspace = true
 license.workspace = true
 name = "gungraun-tests"
 publish = false
-readme = "../README.md"
+readme = "../../README.md"
 repository.workspace = true
 rust-version.workspace = true
 version = "0.1.0"
 
 [features]
 cachegrind = ["gungraun/cachegrind"]
-
-[dependencies]
-anyhow = { workspace = true }
-cargo_metadata = { workspace = true }
-colored = { workspace = true }
-either-or-both = { workspace = true }
-fs_extra = { workspace = true }
-glob = { workspace = true }
-gungraun = { path = "../gungraun", features = ["act"] }
-gungraun-runner = { path = "../gungraun-runner", features = ["__fixtures"] }
-indexmap = { workspace = true }
-nix = { workspace = true, features = ["process", "signal"] }
-once_cell = { workspace = true }
-pretty_assertions = { workspace = true }
-regex = { workspace = true }
-rustc_version = { workspace = true }
-serde = { workspace = true, features = ["derive"] }
-serde_json = { workspace = true }
-serde_yaml = { workspace = true }
-simplematch = { workspace = true }
-tempfile = { workspace = true }
-tera = { workspace = true }
-valico = { workspace = true }
-version-compare = { workspace = true }
-
-[dev-dependencies]
-bon = { workspace = true }
-glob = { workspace = true }
-rstest = { workspace = true }
-
-[lints]
-workspace = true
 
 [[bin]]
 name = "bench"
@@ -464,3 +432,35 @@ path = "benches/test_lib_bench/tool_runner/test_lib_bench_valgrind_runner.rs"
 harness = false
 name = "test_lib_bench_xtree"
 path = "benches/test_lib_bench/xtree/test_lib_bench_xtree.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+cargo_metadata = { workspace = true }
+colored = { workspace = true }
+either-or-both = { workspace = true }
+fs_extra = { workspace = true }
+glob = { workspace = true }
+gungraun = { path = "../gungraun", features = ["act"] }
+gungraun-runner = { path = "../gungraun-runner", features = ["__fixtures"] }
+indexmap = { workspace = true }
+nix = { workspace = true, features = ["process", "signal"] }
+once_cell = { workspace = true }
+pretty_assertions = { workspace = true }
+regex = { workspace = true }
+rustc_version = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+simplematch = { workspace = true }
+tempfile = { workspace = true }
+tera = { workspace = true }
+valico = { workspace = true }
+version-compare = { workspace = true }
+
+[dev-dependencies]
+bon = { workspace = true }
+glob = { workspace = true }
+rstest = { workspace = true }
+
+[lints]
+workspace = true

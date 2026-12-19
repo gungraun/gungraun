@@ -15,16 +15,16 @@ repository.workspace = true
 rust-version.workspace = true
 version = "0.1.0"
 
-[lib]
-
 [package.metadata.docs.rs]
 rustdoc-args = ["--cfg", "docsrs"]
 
 [features]
 strum = ["dep:strum"]
 
+[lib]
+
 [dependencies]
-strum = { workspace = true, optional = true, features = ["derive"] }
+strum = { workspace = true, features = ["derive"], optional = true }
 
 [dev-dependencies]
 rstest = { workspace = true }

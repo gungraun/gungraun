@@ -70,7 +70,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: taiki-e/install-action@just
-      - uses: taiki-e/install-action@taplo
+      - uses: taiki-e/install-action@tombi
       - run: just check-fmt-all
 
   lint:
@@ -85,4 +85,5 @@ jobs:
         with:
           cache-bin: false
       - uses: taiki-e/install-action@just
+      - uses: taiki-e/install-action@tombi
       - run: just lint

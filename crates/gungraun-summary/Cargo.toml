@@ -3,7 +3,7 @@ authors = ["gamma0987 <gamma0987@posteo.de>"]
 name = "gungraun-summary"
 categories = ["data-structures", "parser-implementations"]
 edition.workspace = true
-keywords = ["gungraun", "summary", "json", "serde", "schema"]
+keywords = ["gungraun", "json", "schema", "serde", "summary"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
@@ -13,8 +13,17 @@ Typed Rust data model and parsing helpers for Gungraun summary JSON files
 """
 readme = "README.md"
 
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
 [features]
-schema = ["gungraun-runner/schema", "dep:schemars"]
+schema = ["dep:schemars", "gungraun-runner/schema"]
+
+[[bin]]
+name = "gungraun-summary-schemagen"
+path = "src/main.rs"
+required-features = ["schema"]
 
 [dependencies]
 either-or-both = { workspace = true }
@@ -29,15 +38,6 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 pretty_assertions.workspace = true
-
-[[bin]]
-name = "gungraun-summary-schemagen"
-path = "src/main.rs"
-required-features = ["schema"]
-
-[package.metadata.docs.rs]
-all-features = true
-rustdoc-args = ["--cfg", "docsrs"]
 
 [lints]
 workspace = true

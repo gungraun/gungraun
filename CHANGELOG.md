@@ -37,6 +37,13 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- ([#828]): Fix `clippy::significant_drop_tightening` false positives from
+  `#[library_benchmark]` without changing the measured perf region.
+
+[#828]: https://github.com/gungraun/gungraun/issues/828
+
 ## [0.20.1] - 2026-11-28
 
 ### Changed

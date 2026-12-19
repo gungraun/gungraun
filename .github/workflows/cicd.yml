@@ -33,12 +33,13 @@ jobs:
               - 'crates/valgrind-requests/**'
               - 'crates/valgrind-requests-tests/**'
               - '.github/workflows/valgrind_requests.yml'
+              - 'scripts/install_valgrind_macos.sh'
       - id: config
         run: |
           {
             echo 'cargo_term_color=always'
             echo 'rust_backtrace=1'
-            echo 'valgrind_version=3.28.0'
+            echo 'valgrind_version=3.28.1'
           } >> "$GITHUB_OUTPUT"
 
   basic:
@@ -87,3 +88,4 @@ jobs:
     uses: ./.github/workflows/macos.yml
     with:
       cargo_term_color: ${{ needs.config.outputs.cargo_term_color }}
+      valgrind_version: ${{ needs.config.outputs.valgrind_version }}

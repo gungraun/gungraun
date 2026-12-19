@@ -56,10 +56,11 @@ jobs:
         run: ./scripts/install_valgrind.sh "$VALGRIND_VERSION"
       - name: Install valgrind
         if: startsWith(matrix.os, 'macos-')
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          brew tap LouisBrunner/valgrind
-          brew install --HEAD LouisBrunner/valgrind/valgrind
-          echo "VALGRIND_REQUESTS_VALGRIND_INCLUDE=$(brew --prefix)/include" >> "$GITHUB_ENV"
+          ./scripts/install_valgrind_macos.sh
+          echo "VALGRIND_REQUESTS_VALGRIND_INCLUDE=/usr/local/include" >> "$GITHUB_ENV"
       - name: Update dependencies
         if: matrix.toolchain != '1.88.0'
         run: cargo update
@@ -178,10 +179,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Install valgrind
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          brew tap LouisBrunner/valgrind
-          brew install --HEAD LouisBrunner/valgrind/valgrind
-          echo "VALGRIND_REQUESTS_VALGRIND_INCLUDE=$(brew --prefix)/include" >> "$GITHUB_ENV"
+          ./scripts/install_valgrind_macos.sh
+          echo "VALGRIND_REQUESTS_VALGRIND_INCLUDE=/usr/local/include" >> "$GITHUB_ENV"
       - name: Update dependencies
         run: cargo update
       - name: Test client requests

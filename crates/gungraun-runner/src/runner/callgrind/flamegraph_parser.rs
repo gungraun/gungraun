@@ -52,6 +52,25 @@ impl FlamegraphMap {
         Ok(())
     }
 
+    /// Recalculate the cache summary of an already summarized map in-place
+    ///
+    /// Derived metrics like the miss and hit rates cannot be summed up. After summing maps with
+    /// [`FlamegraphMap::add`], this method recalculates them from the summed raw metrics. Maps
+    /// which were not summarized before are left untouched.
+    pub fn recalculate(&mut self) {
+        let is_summarized = self
+            .0
+            .map
+            .values()
+            .next()
+            .is_some_and(|value| value.metrics.is_summarized());
+
+        if is_summarized {
+            // The metrics were summarized before, so the raw metrics needed are present
+            let _ = self.make_summary();
+        }
+    }
+
     /// Sum this map with another map
     pub fn add(&mut self, other: &Self) {
         for (other_id, other_value) in &other.0 {
@@ -213,5 +232,71 @@ impl Ord for HeapElem {
 impl PartialOrd for HeapElem {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::runner::callgrind::hashmap_parser::{Id, Value};
+    use crate::runner::callgrind::model::Metrics;
+
+    fn flamegraph_map(ir: u64, i1mr: u64) -> FlamegraphMap {
+        let id = Id {
+            file: None,
+            func: "main".to_owned(),
+            obj: None,
+        };
+        let mut metrics = Metrics::with_metric_kinds([
+            (EventKind::Ir, ir),
+            (EventKind::Dr, 0),
+            (EventKind::Dw, 0),
+            (EventKind::I1mr, i1mr),
+            (EventKind::D1mr, 0),
+            (EventKind::D1mw, 0),
+            (EventKind::ILmr, 0),
+            (EventKind::DLmr, 0),
+            (EventKind::DLmw, 0),
+        ]);
+        metrics.make_summary().unwrap();
+
+        let mut map = FlamegraphMap::default();
+        map.0.map.insert(id, Value { metrics });
+        map
+    }
+
+    fn i1_miss_rate(map: &FlamegraphMap) -> Metric {
+        map.0
+            .map
+            .values()
+            .next()
+            .and_then(|value| value.metrics.metric_by_kind(&EventKind::I1MissRate))
+            .unwrap()
+    }
+
+    #[test]
+    fn test_when_map_is_not_summarized_then_recalculate_does_nothing() {
+        let mut map = flamegraph_map(1000, 100);
+        for value in map.0.map.values_mut() {
+            value.metrics = Metrics::with_metric_kinds([(EventKind::Ir, 1000_u64)]);
+        }
+        let expected = map.clone();
+
+        map.recalculate();
+
+        assert_eq!(map, expected);
+    }
+
+    #[test]
+    fn test_when_summing_maps_then_recalculate_calculates_rates_from_summed_metrics() {
+        let mut total = flamegraph_map(1000, 100);
+        total.add(&flamegraph_map(3000, 900));
+
+        // The plain sum adds up the rates of 10% and 30%
+        assert_eq!(i1_miss_rate(&total), Metric::Float(40.0));
+
+        total.recalculate();
+
+        assert_eq!(i1_miss_rate(&total), Metric::Float(25.0));
     }
 }

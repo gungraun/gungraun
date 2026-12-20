@@ -37,6 +37,16 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix the cache miss and hit rates (like `I1MissRate`, `LLMissRate` or
+  `L1HitRate`) of Callgrind and Cachegrind when a benchmark has multiple threads
+  or parts. The rates of the parts were added up instead of being recalculated
+  from the summed metrics. This affected the totals of the summaries and the
+  flamegraphs with a total of multiple parts. Other totals like
+  `EstimatedCycles` were not affected. Regression checks on rates of such
+  benchmarks may report different results than before.
+
 ## [0.20.1] - 2026-11-28
 
 ### Changed

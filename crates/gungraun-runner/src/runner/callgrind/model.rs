@@ -57,6 +57,10 @@ impl Summarize for EventKind {
             let _ = costs.to_mut().make_summary();
         }
     }
+
+    fn recalculate(costs: &mut Metrics) {
+        let _ = costs.make_summary();
+    }
 }
 
 impl Metrics {

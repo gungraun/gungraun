@@ -59,6 +59,13 @@ pub trait Summarize<V = Metric>: Hash + Eq + Clone
 where
     V: Clone,
 {
+    /// Recalculate the derived metrics if any, overwriting already present derived metrics
+    ///
+    /// Unlike [`Summarize::summarize`] this recalculates the derived metrics even if they are
+    /// present. This is necessary after summing up already summarized metrics, because derived
+    /// metrics like rates can't be summed up but have to be calculated from the summed raw metrics.
+    fn recalculate(_: &mut Metrics<Self, V>) {}
+
     /// Calculate the derived metrics if any
     fn summarize(_: &mut Cow<Metrics<Self, V>>) {}
 }
@@ -464,6 +471,22 @@ where
             })
             .collect::<EitherOrBoth<IndexMap<_, _>>>()
             .map(Metrics)
+    }
+
+    /// Recalculate the derived metrics from the raw metrics of this summary
+    ///
+    /// This should be called after summing up already summarized `MetricResults` with
+    /// [`MetricResults::add`], because derived metrics like rates can't be summed up.
+    pub fn recalculate(&mut self) {
+        if self.is_empty() {
+            return;
+        }
+
+        let metrics = self.extract_costs().map(|mut metrics| {
+            K::recalculate(&mut metrics);
+            metrics
+        });
+        *self = Self::new(metrics);
     }
 
     /// Sum up another `MetricResults` with this one

@@ -784,6 +784,18 @@ impl FlamegraphGenerator for SaveBaselineFlamegraphGenerator {
     }
 }
 
+/// Returns the total [`FlamegraphMap`] of all parts and threads in the [`ParserOutput`].
+///
+/// If there are multiple maps, they are summed up and the derived metrics like the miss and hit
+/// rates are recalculated from the summed raw metrics.
+///
+/// # Known limitations
+///
+/// Flamegraphs of rate metrics (for example `I1MissRate`) are drawn by [`inferno`], which
+/// truncates fractional stack weights to integers and rejects a total of zero. A rate below 1% is
+/// therefore truncated to `0` and, if no stack of the flamegraph has a weight of at least 1, the
+/// flamegraph cannot be rendered (`No stack counts found`). This limitation is not specific to
+/// summed maps but applies to all flamegraphs of rate metrics.
 fn total_flamegraph_map_from_parsed(maps: &ParserOutput) -> Option<Cow<'_, FlamegraphMap>> {
     match maps.len().cmp(&1) {
         Ordering::Less => None,
@@ -793,6 +805,8 @@ fn total_flamegraph_map_from_parsed(maps: &ParserOutput) -> Option<Cow<'_, Flame
             for (_, _, map) in maps.iter().skip(1) {
                 total.add(map);
             }
+            // Derived metrics like the rates can't be summed, so calculate them from the sums.
+            total.recalculate();
             Some(Cow::Owned(total))
         }
     }

@@ -25,6 +25,12 @@ jobs:
           - "1.88.0" # MSRV
           - stable
           - nightly
+    # The `rust-toolchain.toml` overrides the default toolchain set by the
+    # `dtolnay/rust-toolchain` action with `stable`. Without an explicit
+    # `RUSTUP_TOOLCHAIN` all matrix entries build with `stable` and the MSRV is
+    # never tested.
+    env:
+      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
@@ -40,6 +46,9 @@ jobs:
         run: ./scripts/install_valgrind.sh "$VALGRIND_VERSION"
       - name: Update dependencies
         if: matrix.toolchain != '1.88.0'
+        env:
+          # Also resolve versions which need a newer Rust than the MSRV.
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: allow
         run: cargo update
       - name: Build
         run: just build-hack
@@ -54,6 +63,12 @@ jobs:
           - stable
           - nightly
     runs-on: ubuntu-latest
+    # The `rust-toolchain.toml` overrides the default toolchain set by the
+    # `dtolnay/rust-toolchain` action with `stable`. Without an explicit
+    # `RUSTUP_TOOLCHAIN` all matrix entries build with `stable` and the MSRV is
+    # never tested.
+    env:
+      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
@@ -61,6 +76,9 @@ jobs:
           toolchain: ${{ matrix.toolchain }}
       - name: "Prepare: Run cargo update"
         if: matrix.toolchain != '1.88.0'
+        env:
+          # Also resolve versions which need a newer Rust than the MSRV.
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: allow
         run: |
           cargo update
       - uses: Swatinem/rust-cache@v2

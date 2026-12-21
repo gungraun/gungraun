@@ -62,6 +62,9 @@ jobs:
       - uses: taiki-e/install-action@cargo-hack
       - uses: taiki-e/install-action@cargo-minimal-versions
       - name: Check build with minimal versions
+        env:
+          # The `rust-toolchain.toml` pins `stable`. Use the resolved toolchain instead.
+          RUSTUP_TOOLCHAIN: ${{ env.resolved_toolchain }}
         run: just minimal-versions
 
   format:

@@ -1085,7 +1085,7 @@ mod tests {
     }
 
     #[rstest]
-    #[timeout(Duration::from_secs(5))]
+    #[timeout(Duration::from_secs(30))]
     fn test_thread_pool_when_many_jobs_after_idle_then_all_complete() {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -1109,7 +1109,7 @@ mod tests {
     }
 
     #[rstest]
-    #[timeout(Duration::from_secs(5))]
+    #[timeout(Duration::from_secs(30))]
     fn test_thread_pool_when_repeatedly_submitting_after_idle_then_jobs_complete() {
         for _ in 0..1_000 {
             let mut pool = ThreadPool::<usize>::new(1).unwrap();

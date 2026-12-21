@@ -22,10 +22,10 @@ use bon::builder;
 use gungraun_common::SupportedTools;
 
 use crate::api::{
-    CachegrindMetric, DelayKind, DhatMetric, EntryPoint, ExitWith, PerfRunMode, RawToolArgs,
-    SanitizeOutput, Tool, ToolOutputFormat, ToolSpec, ToolSpecOptions, ToolSpecs,
+    CachegrindMetric, DelayKind, DhatMetric, EntryPoint, EventKind, ExitWith, PerfRunMode,
+    RawToolArgs, SanitizeOutput, Tool, ToolOutputFormat, ToolSpec, ToolSpecOptions, ToolSpecs,
 };
-use crate::metrics::model::{Metric, PerfStats, StatisticalMetric, ToolMetrics};
+use crate::metrics::model::{Metric, Metrics, PerfStats, StatisticalMetric, ToolMetrics};
 use crate::runner::bin_bench::Delay;
 use crate::runner::cachegrind::args::CachegrindArgs;
 use crate::runner::cachegrind::regression::CachegrindRegressionConfig;
@@ -147,6 +147,7 @@ pub fn header_f(
     part: Option<u64>,
     #[builder(into)] command: Option<String>,
     pid: Option<i32>,
+    thread: Option<usize>,
 ) -> Header {
     Header {
         command: command.unwrap_or_else(|| "/some/command".to_owned()),
@@ -154,7 +155,7 @@ pub fn header_f(
         parent_pid: None,
         part,
         pid: pid.unwrap_or(1),
-        thread: None,
+        thread,
     }
 }
 
@@ -184,7 +185,7 @@ pub fn module_path_f() -> ModulePath {
 
 #[builder(finish_fn = "fx")]
 pub fn parser_output_f(
-    path: PathBuf,
+    path: Option<PathBuf>,
     header: Option<Header>,
     tool_metrics: Option<ToolMetrics>,
 ) -> ParserOutput {
@@ -192,7 +193,7 @@ pub fn parser_output_f(
         details: vec![],
         header: header.unwrap_or_else(|| header_f().fx()),
         metrics: tool_metrics.unwrap_or_else(|| ToolMetrics::None),
-        path,
+        path: path.unwrap_or_else(|| PathBuf::from("/does/not/exist")),
     }
 }
 
@@ -491,6 +492,63 @@ pub fn tool_configs_f(
         None,
     )
     .expect("tool configs should be valid")
+}
+
+#[builder(finish_fn = "fx")]
+pub fn tool_metrics_cachegrind_f(
+    #[builder(default = vec![], with = FromIterator::from_iter)] metrics: Vec<(
+        CachegrindMetric,
+        Metric,
+    )>,
+    with_cache_metrics: Option<bool>,
+) -> ToolMetrics {
+    let metrics = if with_cache_metrics.is_some_and(|b| b) {
+        let mut this = Metrics::with_metric_kinds([
+            (CachegrindMetric::Ir, 0),
+            (CachegrindMetric::Dr, 0),
+            (CachegrindMetric::Dw, 0),
+            (CachegrindMetric::I1mr, 0),
+            (CachegrindMetric::D1mr, 0),
+            (CachegrindMetric::D1mw, 0),
+            (CachegrindMetric::ILmr, 0),
+            (CachegrindMetric::DLmr, 0),
+            (CachegrindMetric::DLmw, 0),
+        ]);
+        for (k, v) in metrics {
+            this.insert(k, v);
+        }
+        this
+    } else {
+        Metrics::with_metric_kinds(metrics)
+    };
+    ToolMetrics::Cachegrind(metrics)
+}
+
+#[builder(finish_fn = "fx")]
+pub fn tool_metrics_callgrind_f(
+    #[builder(default = vec![], with = FromIterator::from_iter)] metrics: Vec<(EventKind, Metric)>,
+    with_cache_metrics: Option<bool>,
+) -> ToolMetrics {
+    let metrics = if with_cache_metrics.is_some_and(|b| b) {
+        let mut this = Metrics::with_metric_kinds([
+            (EventKind::Ir, 0),
+            (EventKind::Dr, 0),
+            (EventKind::Dw, 0),
+            (EventKind::I1mr, 0),
+            (EventKind::D1mr, 0),
+            (EventKind::D1mw, 0),
+            (EventKind::ILmr, 0),
+            (EventKind::DLmr, 0),
+            (EventKind::DLmw, 0),
+        ]);
+        for (k, v) in metrics {
+            this.insert(k, v);
+        }
+        this
+    } else {
+        Metrics::with_metric_kinds(metrics)
+    };
+    ToolMetrics::Callgrind(metrics)
 }
 
 #[builder(finish_fn = "fx")]

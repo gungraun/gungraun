@@ -506,6 +506,10 @@ impl ProfileData {
             }
         }
 
+        // The metrics of the parts are already summarized, and derived metrics like rates can't be
+        // summed up, so they need to be recalculated from the summed raw metrics.
+        total.recalculate();
+
         Self {
             parts: profile_parts,
             total: ProfileTotal::new(total),
@@ -644,6 +648,18 @@ impl ToolMetricResults {
             Self::Callgrind(summary) => summary.is_empty(),
             Self::Cachegrind(summary) => summary.is_empty(),
             Self::Perf(summary) => summary.is_empty(),
+        }
+    }
+
+    /// Recalculate the derived metrics (like rates) of the tools which have derived metrics
+    ///
+    /// This is necessary after summing up already summarized metrics with
+    /// [`ToolMetricResults::add_mut`].
+    pub fn recalculate(&mut self) {
+        match self {
+            Self::Callgrind(this) => this.recalculate(),
+            Self::Cachegrind(this) => this.recalculate(),
+            _ => {}
         }
     }
 
@@ -959,11 +975,76 @@ impl From<ParserOutput> for ToolRun {
 
 #[cfg(test)]
 mod tests {
+    mod helpers {
+        use super::*;
+        use crate::fixtures::{
+            header_f, parser_output_f, tool_metrics_cachegrind_f, tool_metrics_callgrind_f,
+        };
+
+        /// Create a Cachegrind [`ParserOutput`] of a thread with the given instructions and L1
+        /// instruction cache read misses. All other metrics are zero.
+        pub fn cachegrind_output(thread: usize, ir: u64, i1mr: u64) -> ParserOutput {
+            parser_output_f()
+                .header(header_f().thread(thread).fx())
+                .tool_metrics(
+                    tool_metrics_cachegrind_f()
+                        .with_cache_metrics(true)
+                        .metrics([
+                            (CachegrindMetric::Ir, ir.into()),
+                            (CachegrindMetric::I1mr, i1mr.into()),
+                        ])
+                        .fx(),
+                )
+                .fx()
+        }
+
+        /// Create a Callgrind [`ParserOutput`] of a thread with the given instructions and L1
+        /// instruction cache read misses. All other metrics are zero.
+        pub fn callgrind_output(thread: usize, ir: u64, i1mr: u64) -> ParserOutput {
+            parser_output_f()
+                .header(header_f().thread(thread).fx())
+                .tool_metrics(
+                    tool_metrics_callgrind_f()
+                        .with_cache_metrics(true)
+                        .metrics([(EventKind::Ir, ir.into()), (EventKind::I1mr, i1mr.into())])
+                        .fx(),
+                )
+                .fx()
+        }
+
+        /// Return the `new` metric of the Cachegrind total for the given `kind`.
+        pub fn total_cachegrind_metric(data: &ProfileData, kind: CachegrindMetric) -> Metric {
+            let ToolMetricResults::Cachegrind(results) = &data.total.metrics else {
+                panic!("Expected cachegrind metrics in the total");
+            };
+            match results.result_by_kind(&kind).unwrap().values {
+                EitherOrBoth::Left(new) => new,
+                _ => panic!("Expected only a new metric"),
+            }
+        }
+
+        /// Return the `new` and `old` (if any) metric of the total for the given `kind`.
+        pub fn total_callgrind_metrics(
+            data: &ProfileData,
+            kind: EventKind,
+        ) -> (Metric, Option<Metric>) {
+            let ToolMetricResults::Callgrind(results) = &data.total.metrics else {
+                panic!("Expected callgrind metrics in the total");
+            };
+            match results.result_by_kind(&kind).unwrap().values {
+                EitherOrBoth::Left(new) => (new, None),
+                EitherOrBoth::Both(new, old) => (new, Some(old)),
+                EitherOrBoth::Right(_) => panic!("Expected a new metric"),
+            }
+        }
+    }
+
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::api::PerfMetric;
+    use crate::api::{CachegrindMetric, EventKind, PerfMetric};
     use crate::runner::common::ModulePath;
+    use crate::summary::model::ProfileData;
     use crate::units::Unit;
 
     #[test]
@@ -1056,5 +1137,64 @@ mod tests {
         );
         assert_eq!(value["benchmark_exe"], "target/release/benchmark");
         assert!(value.get("summary_output").is_none());
+    }
+
+    #[test]
+    fn test_when_summing_cachegrind_parts_then_rates_are_recalculated() {
+        let new = vec![
+            helpers::cachegrind_output(1, 1000, 100),
+            helpers::cachegrind_output(2, 3000, 900),
+        ];
+
+        let data = ProfileData::new(new, None);
+
+        // The rate is weighted and not the sum
+        assert_eq!(
+            helpers::total_cachegrind_metric(&data, CachegrindMetric::I1MissRate),
+            Metric::Float(25.0)
+        );
+        // Linear metrics stay the sum of the parts
+        assert_eq!(
+            helpers::total_cachegrind_metric(&data, CachegrindMetric::EstimatedCycles),
+            Metric::Int(8000)
+        );
+    }
+
+    #[test]
+    fn test_when_summing_callgrind_parts_then_rates_are_recalculated() {
+        let new = vec![
+            helpers::callgrind_output(1, 1000, 100),
+            helpers::callgrind_output(2, 3000, 900),
+        ];
+
+        let data = ProfileData::new(new, None);
+
+        assert_eq!(
+            helpers::total_callgrind_metrics(&data, EventKind::I1MissRate),
+            (Metric::Float(25.0), None)
+        );
+        assert_eq!(
+            helpers::total_callgrind_metrics(&data, EventKind::Ir),
+            (Metric::Int(4000), None)
+        );
+    }
+
+    #[test]
+    fn test_when_summing_parts_with_old_then_total_rates_are_calculated_for_new_and_old() {
+        let new = vec![
+            helpers::callgrind_output(1, 1000, 100),
+            helpers::callgrind_output(2, 3000, 900),
+        ];
+        let old = vec![
+            helpers::callgrind_output(1, 1000, 500),
+            helpers::callgrind_output(2, 1000, 500),
+        ];
+
+        let data = ProfileData::new(new, Some(old));
+
+        assert_eq!(
+            helpers::total_callgrind_metrics(&data, EventKind::I1MissRate),
+            (Metric::Float(25.0), Some(Metric::Float(50.0)))
+        );
     }
 }

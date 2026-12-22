@@ -1,17 +1,16 @@
 [package]
-authors = ["gamma0987 <gamma0987@posteo.de>"]
 name = "gungraun-summary"
-categories = ["data-structures", "parser-implementations"]
-edition.workspace = true
-keywords = ["gungraun", "json", "schema", "serde", "summary"]
-license.workspace = true
-repository.workspace = true
-rust-version.workspace = true
 version = "7.0.0"
+edition.workspace = true
+rust-version.workspace = true
 description = """
 Typed Rust data model and parsing helpers for Gungraun summary JSON files
 """
 readme = "README.md"
+repository.workspace = true
+license.workspace = true
+keywords = ["gungraun", "json", "schema", "serde", "summary"]
+categories = ["data-structures", "parser-implementations"]
 
 [package.metadata.docs.rs]
 all-features = true

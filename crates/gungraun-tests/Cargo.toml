@@ -1,19 +1,18 @@
 # spell-checker:ignore autobenches
 
 [package]
-authors = ["Joining7943 <joining@posteo.de>"]
-autobenches = false
-categories.workspace = true
-description = "Tests for gungraun"
-edition.workspace = true
-keywords.workspace = true
-license.workspace = true
 name = "gungraun-tests"
-publish = false
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Tests for gungraun"
 readme = "../../README.md"
 repository.workspace = true
-rust-version.workspace = true
-version = "0.1.0"
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = false
+autobenches = false
 
 [features]
 cachegrind = ["gungraun/cachegrind"]

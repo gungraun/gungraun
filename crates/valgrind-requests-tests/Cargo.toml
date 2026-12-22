@@ -1,16 +1,15 @@
 [package]
-authors = ["Joining7943 <joining@posteo.de>"]
-categories.workspace = true
-description = "Tests for gungraun valgrind-requests"
-edition.workspace = true
-repository.workspace = true
-keywords.workspace = true
-license.workspace = true
 name = "valgrind-requests-tests"
-publish = false
-readme = "../../README.md"
-rust-version.workspace = true
 version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Tests for gungraun valgrind-requests"
+readme = "../../README.md"
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = false
 
 [features]
 default = ["_stubs"]

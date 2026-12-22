@@ -1,22 +1,17 @@
 [package]
-authors = [
-  "Joining7943 <joining@poSTeo.de>",
-  "gamma0987 <gamma0987@posteo.de>",
-  "Brook Heisler <redattack34@gmail.com>",
-]
-categories.workspace = true
+name = "gungraun"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 description = """
 High-precision, one-shot and consistent benchmarking framework for Rust. \
 All Valgrind tools and Linux perf at your fingertips.
 """
-edition.workspace = true
-keywords.workspace = true
-license.workspace = true
-name = "gungraun"
 readme = "../../README.md"
 repository.workspace = true
-rust-version.workspace = true
-version.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [package.metadata.docs.rs]
 features = ["stubs", "perf"]

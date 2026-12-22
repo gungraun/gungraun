@@ -1,19 +1,18 @@
 [package]
-authors = ["gamma0987 <gamma0987@posteo.de>"]
-categories.workspace = true
+name = "gungraun-common"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
 description = """
 Common library for Gungraun crates: High-precision, one-shot and consistent \
 benchmarking framework for Rust. All Valgrind tools and Linux perf at your \
 fingertips.
 """
-edition.workspace = true
-keywords.workspace = true
-license.workspace = true
-name = "gungraun-common"
 readme = "README.md"
 repository.workspace = true
-rust-version.workspace = true
-version = "0.1.0"
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [package.metadata.docs.rs]
 rustdoc-args = ["--cfg", "docsrs"]

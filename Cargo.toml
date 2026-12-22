@@ -48,7 +48,7 @@ indexmap = { version = "2.2.3", features = ["serde"] }
 inferno = { version = "0.12", default-features = false, features = [
   "multithreaded",
 ] }
-itertools = { version = "0.15" }
+itertools = { version = "0.16" }
 jiff = { version = "1" }
 log = { version = "0.4.21" }
 nix = { version = "0.32" }

@@ -31,7 +31,7 @@ bincode-next = { version = ">=2,<=3.1", default-features = false, features = [
 ] }
 bindgen = { version = ">=0.69, <0.74" }
 bon = { version = "3.9" }
-cargo_metadata = { version = "0.20" }
+cargo_metadata = { version = "0.23" }
 cc = { version = "1.0.100" }
 cfg-if = { version = "1" }
 clap = { version = "4.0.12", features = ["derive", "env"] }
@@ -68,7 +68,7 @@ rustc_version = { version = "0.4" }
 sanitize-filename = { version = "0.6" }
 schemars = { version = "1.0.4" }
 serde = { version = "1.0.221", features = ["derive"] }
-serde_json = { version = "1.0.127" }
+serde_json = { version = "1.0.142" }
 serde_test = { version = "1.0.177" }
 serde_yaml = { version = "0.9" }
 serial_test = { version = "3" }
@@ -79,7 +79,7 @@ strum = { version = "0.28" }
 syn = { version = "3.0.3", features = ["extra-traits", "full"] }
 tempfile = { version = "3.10.0" }
 tera = { version = "2.1.0" }
-thiserror = { version = "2.0.3" }
+thiserror = { version = "2.0.12" }
 trybuild = "1.0.18"
 valico = { version = "4" }
 version-compare = { version = "0.2" }

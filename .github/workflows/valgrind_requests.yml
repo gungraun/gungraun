@@ -40,6 +40,12 @@ jobs:
           - toolchain: stable
             os: macos-26
             required: false
+    # The `rust-toolchain.toml` overrides the default toolchain set by the
+    # `dtolnay/rust-toolchain` action with `stable`. Without an explicit
+    # `RUSTUP_TOOLCHAIN` all matrix entries build with `stable` and the MSRV is
+    # never tested.
+    env:
+      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
@@ -63,6 +69,9 @@ jobs:
           echo "VALGRIND_REQUESTS_VALGRIND_INCLUDE=/usr/local/include" >> "$GITHUB_ENV"
       - name: Update dependencies
         if: matrix.toolchain != '1.88.0'
+        env:
+          # Also resolve versions which need a newer Rust than the MSRV.
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: allow
         run: cargo update
       - name: Build
         run: just build-hack-valgrind-requests

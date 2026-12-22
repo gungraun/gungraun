@@ -1,23 +1,18 @@
 # spell-checker: ignore polonius
 [package]
-authors = [
-  "Joining7943 <joining@posteo.de>",
-  "gamma0987 <gamma0987@posteo.de>",
-  "Brook Heisler <redattack34@gmail.com>",
-]
-categories.workspace = true
+name = "gungraun-runner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 description = """
 Binary package needed by the Gungraun library: A high-precision, one-shot and \
 consistent benchmarking framework for Rust.
 """
-edition.workspace = true
-keywords.workspace = true
-license.workspace = true
-name = "gungraun-runner"
 readme = "README.md"
 repository.workspace = true
-rust-version.workspace = true
-version.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [package.metadata.docs.rs]
 all-features = true

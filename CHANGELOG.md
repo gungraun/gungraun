@@ -37,20 +37,28 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-12-22
+
+### Changed
+
+- ([#840]): Update dependencies
+
 ### Fixed
 
 - ([#828], [#831]): Fix `clippy::significant_drop_tightening` false positives
   from `#[library_benchmark]` without changing the measured perf region.
-- Fix the cache miss and hit rates (like `I1MissRate`, `LLMissRate` or
+- ([#836]): Fix the cache miss and hit rates (like `I1MissRate`, `LLMissRate` or
   `L1HitRate`) of Callgrind and Cachegrind when a benchmark has multiple threads
-  or parts. The rates of the parts were added up instead of being recalculated
-  from the summed metrics. This affected the totals of the summaries and the
-  flamegraphs with a total of multiple parts. Other totals like
-  `EstimatedCycles` were not affected. Regression checks on rates of such
+  parts or processes. The rates of the parts were added up instead of being
+  recalculated from the summed metrics. This affected the totals of the
+  summaries and the flamegraphs with a total of multiple parts. Other totals
+  like `EstimatedCycles` were not affected. Regression checks on rates of such
   benchmarks may report different results than before.
 
 [#828]: https://github.com/gungraun/gungraun/issues/828
 [#831]: https://github.com/gungraun/gungraun/pull/831
+[#836]: https://github.com/gungraun/gungraun/pull/836
+[#840]: https://github.com/gungraun/gungraun/pull/840
 
 ## [0.20.1] - 2026-11-28
 

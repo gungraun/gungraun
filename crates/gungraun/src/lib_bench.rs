@@ -301,6 +301,13 @@ impl LibraryBenchmarkConfig {
     /// Pass-through environment variables are ignored if they don't exist in the root
     /// environment.
     ///
+    /// The `key` can also be a wildcard pattern to pass through all variables of the root
+    /// environment with a matching name, for example `MY_APP_*`. A pattern can contain `*` to
+    /// match any amount of characters, `?` to match a single character and character classes like
+    /// `[abc]`, `[a-c]` or `[!abc]`. A `\` escapes the special meaning of these characters. The
+    /// pattern has to match the whole name and is case-sensitive. A pattern which doesn't match
+    /// any variable is ignored like a variable which doesn't exist.
+    ///
     /// # Examples
     ///
     /// Here, we chose to pass through the original value of the `HOME` variable:
@@ -319,6 +326,24 @@ impl LibraryBenchmarkConfig {
     /// );
     /// # }
     /// ```
+    ///
+    /// Pass through all variables whose name starts with `MY_APP_`, for example `MY_APP_HOST` and
+    /// `MY_APP_PORT`:
+    ///
+    /// ```rust
+    /// # use gungraun::{library_benchmark, library_benchmark_group};
+    /// # #[library_benchmark]
+    /// # fn some_func() {}
+    /// # library_benchmark_group!(name = some_group, benchmarks = some_func);
+    /// use gungraun::{LibraryBenchmarkConfig, main};
+    ///
+    /// # fn main() {
+    /// main!(
+    ///     config = LibraryBenchmarkConfig::default().pass_through_env("MY_APP_*"),
+    ///     library_benchmark_groups = some_group
+    /// );
+    /// # }
+    /// ```
     pub fn pass_through_env<K>(&mut self, key: K) -> &mut Self
     where
         K: Into<OsString>,
@@ -329,7 +354,8 @@ impl LibraryBenchmarkConfig {
 
     /// Specify multiple pass-through environment variables
     ///
-    /// See also [`LibraryBenchmarkConfig::pass_through_env`].
+    /// Each key can also be a wildcard pattern. See
+    /// [`LibraryBenchmarkConfig::pass_through_env`] for more details.
     ///
     /// # Examples
     ///

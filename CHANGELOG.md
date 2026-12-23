@@ -37,6 +37,17 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- ([#845]): The names of pass-through environment variables can be wildcard
+  patterns like `MY_APP_*` to pass through all variables with a matching name.
+  Patterns use the same syntax as the benchmark filter (`*`, `?` and `[...]`)
+  and are supported in `LibraryBenchmarkConfig::pass_through_env(s)`,
+  `BinaryBenchmarkConfig::pass_through_env(s)` and in `--envs`
+  (`GUNGRAUN_ENVS`).
+
+[#845]: https://github.com/gungraun/gungraun/issues/845
+
 ## [0.20.2] - 2026-12-22
 
 ### Changed

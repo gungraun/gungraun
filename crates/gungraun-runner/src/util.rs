@@ -13,10 +13,16 @@ use either_or_both::EitherOrBoth;
 use indexmap::IndexMap;
 use log::{Level, debug, log_enabled, trace};
 use nix::libc;
+use simplematch::Options;
 use which::{which, which_in};
 
 use crate::error::Error;
 use crate::metrics::model::Metric;
+
+/// The wildcard options of the benchmark filter (`--filter`) and pass-through environment variables
+///
+/// `*`, `?`, character classes `[...]` and escaping with `\`. The matching is case-sensitive.
+pub const DOWILD_OPTIONS: Options<u8> = Options::new().enable_escape(true).enable_classes(true);
 
 /// The union over two [`IndexMaps`][IndexMap]
 #[derive(Debug)]
@@ -278,6 +284,13 @@ pub fn factor_diff(new: Metric, old: Metric) -> f64 {
     }
 }
 
+/// Returns `true` if the name of a pass-through environment variable is a wildcard pattern
+fn is_env_pattern(name: &OsStr) -> bool {
+    name.as_encoded_bytes()
+        .iter()
+        .any(|byte| matches!(byte, b'*' | b'?' | b'['))
+}
+
 /// Make a `path` absolute with the `base_dir` as prefix
 pub fn make_absolute<B, T>(base_dir: B, path: T) -> PathBuf
 where
@@ -300,6 +313,26 @@ where
 {
     let (base_dir, path) = (base_dir.as_ref(), path.as_ref());
     path.strip_prefix(base_dir).unwrap_or(path).to_owned()
+}
+
+/// Returns all `envs` whose name matches the wildcard `pattern`, sorted by name.
+///
+/// The `pattern` can contain `*` to match any amount of characters, `?` to match a single
+/// character and character classes like `[abc]`, `[a-c]` or `[!abc]`. A `\` escapes the special
+/// meaning of these characters. The pattern has to match the whole name and is case-sensitive.
+pub fn match_envs<I>(pattern: &OsStr, envs: I) -> Vec<(OsString, OsString)>
+where
+    I: IntoIterator<Item = (OsString, OsString)>,
+{
+    let pattern = pattern.as_encoded_bytes();
+    let mut matches = envs
+        .into_iter()
+        .filter(|(key, _)| {
+            simplematch::dowild_with(pattern, key.as_encoded_bytes(), DOWILD_OPTIONS)
+        })
+        .collect::<Vec<_>>();
+    matches.sort_by(|(a, _), (b, _)| a.cmp(b));
+    matches
 }
 
 /// Calculate the difference between `new` and `old` as percentage
@@ -342,20 +375,42 @@ where
 }
 
 /// Resolves the environment variables and create key, value pairs out of them.
+///
+/// Variables with a `None` value are pass-through variables and resolved with
+/// [`resolve_pass_through_env`]. If a variable occurs more than once, the last one wins.
 pub fn resolve_envs<I, T>(envs: I) -> HashMap<OsString, OsString>
 where
     I: IntoIterator<Item = T>,
     T: Into<(OsString, Option<OsString>)>,
 {
-    envs.into_iter()
-        .filter_map(|pair| {
-            let (key, value) = pair.into();
-            match value {
-                Some(value) => Some((key, value)),
-                None => std::env::var_os(&key).map(|value| (key.clone(), value)),
+    let mut resolved = HashMap::new();
+    for pair in envs {
+        let (key, value) = pair.into();
+        match value {
+            Some(value) => {
+                resolved.insert(key, value);
             }
-        })
-        .collect()
+            None => resolved.extend(resolve_pass_through_env(&key)),
+        }
+    }
+    resolved
+}
+
+/// Resolves a pass-through environment variable from the current environment.
+///
+/// If the `name` contains a wildcard character (`*`, `?` or `[`), it is a pattern and all
+/// variables of the current environment with a matching name are returned, sorted by name. See
+/// [`match_envs`] for the pattern syntax. Otherwise, the variable with exactly this name is
+/// returned. Variables which don't exist in the current environment are ignored.
+pub fn resolve_pass_through_env(name: &OsStr) -> Vec<(OsString, OsString)> {
+    if is_env_pattern(name) {
+        match_envs(name, std::env::vars_os())
+    } else {
+        std::env::var_os(name)
+            .map(|value| (name.to_owned(), value))
+            .into_iter()
+            .collect()
+    }
 }
 
 /// Format a float as string depending on the number of digits of the integer-part
@@ -583,5 +638,95 @@ mod tests {
         );
 
         drop(write_fd);
+    }
+
+    #[rstest]
+    #[case::exact("FOO", false)]
+    #[case::empty("", false)]
+    #[case::escape_only("FOO\\BAR", false)]
+    #[case::any("FOO_*", true)]
+    #[case::any_only("*", true)]
+    #[case::one("FO?", true)]
+    #[case::class("FO[O]", true)]
+    fn test_is_env_pattern(#[case] name: &str, #[case] expected: bool) {
+        assert_eq!(is_env_pattern(OsStr::new(name)), expected);
+    }
+
+    #[rstest]
+    #[case::prefix("MY_APP_*", &["MY_APP_A", "MY_APP_B"])]
+    #[case::prefix_no_match("OTHER_*", &[])]
+    #[case::exact_pattern_needs_full_match("MY_APP", &[])]
+    #[case::suffix("*_B", &["MY_APP_B"])]
+    #[case::infix("*APP*", &["MY_APP_A", "MY_APP_B", "MY_APPLE"])]
+    #[case::all("*", &["FOO", "MY_APPLE", "MY_APP_A", "MY_APP_B", "my_app_c", "STAR*"])]
+    #[case::one("FO?", &["FOO"])]
+    #[case::class("MY_APP_[A]", &["MY_APP_A"])]
+    #[case::class_range("MY_APP_[A-Z]", &["MY_APP_A", "MY_APP_B"])]
+    #[case::class_negated("MY_APP_[!A]", &["MY_APP_B"])]
+    #[case::case_sensitive("my_app_*", &["my_app_c"])]
+    #[case::escaped_any("STAR\\*", &["STAR*"])]
+    fn test_match_envs(#[case] pattern: &str, #[case] expected: &[&str]) {
+        // The input is deliberately unsorted
+        let envs = [
+            "MY_APP_B", "FOO", "MY_APP_A", "my_app_c", "MY_APPLE", "STAR*",
+        ]
+        .map(|key| (OsString::from(key), OsString::from(format!("{key}_value"))));
+
+        let mut expected = expected
+            .iter()
+            .map(|key| (OsString::from(key), OsString::from(format!("{key}_value"))))
+            .collect::<Vec<_>>();
+        expected.sort();
+
+        assert_eq!(match_envs(OsStr::new(pattern), envs), expected);
+    }
+
+    #[rstest]
+    #[case::exact(&[("__GUNGRAUN_UTIL_TEST_A", None)], &[("__GUNGRAUN_UTIL_TEST_A", "a")])]
+    #[case::exact_missing(&[("__GUNGRAUN_UTIL_TEST_MISSING", None)], &[])]
+    #[case::pattern(
+        &[("__GUNGRAUN_UTIL_TEST_*", None)],
+        &[("__GUNGRAUN_UTIL_TEST_A", "a"), ("__GUNGRAUN_UTIL_TEST_B", "b")]
+    )]
+    #[case::pattern_no_match(&[("__GUNGRAUN_UTIL_TEST_MISSING_*", None)], &[])]
+    #[case::explicit(&[("__GUNGRAUN_UTIL_TEST_C", Some("c"))], &[("__GUNGRAUN_UTIL_TEST_C", "c")])]
+    #[case::explicit_then_pattern(
+        &[("__GUNGRAUN_UTIL_TEST_A", Some("x")), ("__GUNGRAUN_UTIL_TEST_*", None)],
+        &[("__GUNGRAUN_UTIL_TEST_A", "a"), ("__GUNGRAUN_UTIL_TEST_B", "b")]
+    )]
+    #[case::pattern_then_explicit(
+        &[("__GUNGRAUN_UTIL_TEST_*", None), ("__GUNGRAUN_UTIL_TEST_A", Some("x"))],
+        &[("__GUNGRAUN_UTIL_TEST_A", "x"), ("__GUNGRAUN_UTIL_TEST_B", "b")]
+    )]
+    #[serial_test::serial]
+    fn test_resolve_envs(#[case] envs: &[(&str, Option<&str>)], #[case] expected: &[(&str, &str)]) {
+        // SAFETY: This test is run serially
+        unsafe {
+            std::env::set_var("__GUNGRAUN_UTIL_TEST_A", "a");
+        }
+        // SAFETY: This test is run serially
+        unsafe {
+            std::env::set_var("__GUNGRAUN_UTIL_TEST_B", "b");
+        }
+
+        let actual = resolve_envs(
+            envs.iter()
+                .map(|(key, value)| (OsString::from(key), value.map(OsString::from))),
+        );
+        let expected = expected
+            .iter()
+            .map(|(key, value)| (OsString::from(key), OsString::from(value)))
+            .collect::<HashMap<_, _>>();
+
+        // SAFETY: This test is run serially
+        unsafe {
+            std::env::remove_var("__GUNGRAUN_UTIL_TEST_A");
+        }
+        // SAFETY: This test is run serially
+        unsafe {
+            std::env::remove_var("__GUNGRAUN_UTIL_TEST_B");
+        }
+
+        assert_eq!(actual, expected);
     }
 }

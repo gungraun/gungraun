@@ -31,6 +31,14 @@ data:
         - callgrind.bench_print_env_multiple.multiple.log
         - callgrind.bench_print_env_multiple.multiple.out
         - summary.json
+  - group: pass_through_pattern
+    function: bench_print_env_pattern
+    id: pattern
+    expected:
+      files:
+        - callgrind.bench_print_env_pattern.pattern.log
+        - callgrind.bench_print_env_pattern.pattern.out
+        - summary.json
   - group: pass_through_single
     function: bench_print_env_single
     id: single

@@ -2,7 +2,7 @@
 
 // spell-checker: ignore totalbytes totalblocks writeback writebackbehaviour
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt::Display;
 use std::hash::Hash;
 use std::path::PathBuf;
@@ -17,7 +17,7 @@ use clap::builder::{
 use clap::{ArgAction, CommandFactory, Parser};
 use fundu::{CustomTimeUnit, SaturatingInto, TimeUnit};
 use indexmap::{IndexMap, IndexSet, indexset};
-use simplematch::{DoWild, Options};
+use simplematch::DoWild;
 use strum::IntoEnumIterator;
 
 use super::cachegrind::regression::CachegrindRegressionConfig;
@@ -57,8 +57,6 @@ const DEFAULT_TIME_UNITS: [CustomTimeUnit<'static>; 4] = [
     CustomTimeUnit::with_default(TimeUnit::MilliSecond, &["ms", "msec"]),
     CustomTimeUnit::with_default(TimeUnit::Second, &["s", "sec", "secs", "second", "seconds"]),
 ];
-
-const DOWILD_OPTIONS: Options<u8> = Options::new().enable_escape(true).enable_classes(true);
 
 // Utility for complex types intended to be used during the parsing of the command-line arguments
 type Limits<T> = (IndexMap<T, f64>, IndexMap<T, Metric>);
@@ -686,6 +684,11 @@ pub struct CommandLineArgs {
     /// - `KEY=VALUE`: Set `KEY` to `VALUE` explicitly
     /// - `KEY`: Resolve `KEY` from the current environment and pass its value
     ///
+    /// A `KEY` without a value can be a wildcard pattern to pass through all variables of the
+    /// current environment with a matching name. The pattern can contain `*` to match any amount
+    /// of characters, `?` to match a single character and classes `[...]` with the same syntax as
+    /// the `FILTER` argument.
+    ///
     /// Multiple key-value pairs can be specified in a single invocation using space-separated
     /// values (posix-style quoting of values is supported). The `--envs` argument can also be
     /// specified multiple times to accumulate environment variables.
@@ -696,6 +699,7 @@ pub struct CommandLineArgs {
     /// Examples:
     ///   * `--envs=FOO=bar` (set FOO to "bar")
     ///   * `--envs=FOO` (pass the original value of FOO from current environment)
+    ///   * `--envs='FOO_*'` (pass all variables starting with FOO_ from current environment)
     ///   * `--envs='FOO=bar BAZ=qux'` (set multiple variables and once)
     ///   * `--envs=FOO=bar --envs=BAZ=qux` (accumulate multiple times)
     #[arg(
@@ -1736,7 +1740,7 @@ impl BenchmarkFilter {
     /// Return `true` if the filter matches the haystack
     pub fn apply(&self, haystack: &str) -> bool {
         let Self::WildcardPattern(pattern) = self;
-        pattern.as_str().dowild_with(haystack, DOWILD_OPTIONS)
+        pattern.as_str().dowild_with(haystack, util::DOWILD_OPTIONS)
     }
 }
 
@@ -2002,10 +2006,8 @@ fn parse_envs(value: &str) -> Result<Vec<(OsString, OsString)>, String> {
             }
 
             result.push((OsString::from(key), OsString::from(equals_value)));
-        } else if let Some(env_value) = std::env::var_os(&split) {
-            result.push((OsString::from(split), env_value));
         } else {
-            // do nothing
+            result.extend(util::resolve_pass_through_env(OsStr::new(&split)));
         }
     }
 
@@ -3574,6 +3576,45 @@ mod tests {
         unsafe {
             std::env::remove_var("PARTIAL_EXISTS");
         }
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn test_envs_arg_pattern() {
+        // SAFETY: This test is run serially
+        unsafe {
+            std::env::set_var("__GUNGRAUN_ARGS_TEST_B", "b");
+        }
+        // SAFETY: This test is run serially
+        unsafe {
+            std::env::set_var("__GUNGRAUN_ARGS_TEST_A", "a");
+        }
+        let result = CommandLineArgs::try_parse_from([
+            "--envs='KEY=val __GUNGRAUN_ARGS_TEST_* __GUNGRAUN_ARGS_MISSING_*'"
+        ])
+        .unwrap();
+        // SAFETY: This test is run serially
+        unsafe {
+            std::env::remove_var("__GUNGRAUN_ARGS_TEST_A");
+        }
+        // SAFETY: This test is run serially
+        unsafe {
+            std::env::remove_var("__GUNGRAUN_ARGS_TEST_B");
+        }
+        assert_eq!(
+            result.envs[0],
+            vec![
+                (OsString::from("KEY"), OsString::from("val")),
+                (
+                    OsString::from("__GUNGRAUN_ARGS_TEST_A"),
+                    OsString::from("a")
+                ),
+                (
+                    OsString::from("__GUNGRAUN_ARGS_TEST_B"),
+                    OsString::from("b")
+                ),
+            ]
+        );
     }
 
     #[test]

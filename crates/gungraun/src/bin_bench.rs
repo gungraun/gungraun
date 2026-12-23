@@ -1144,6 +1144,13 @@ impl BinaryBenchmarkConfig {
     /// Pass-through environment variables are ignored if they don't exist in the root
     /// environment.
     ///
+    /// The `key` can also be a wildcard pattern to pass through all variables of the root
+    /// environment with a matching name, for example `MY_APP_*`. A pattern can contain `*` to
+    /// match any amount of characters, `?` to match a single character and character classes like
+    /// `[abc]`, `[a-c]` or `[!abc]`. A `\` escapes the special meaning of these characters. The
+    /// pattern has to match the whole name and is case-sensitive. A pattern which doesn't match
+    /// any variable is ignored like a variable which doesn't exist.
+    ///
     /// # Examples
     ///
     /// Here, we chose to pass through the original value of the `HOME` variable:
@@ -1162,6 +1169,24 @@ impl BinaryBenchmarkConfig {
     /// );
     /// # }
     /// ```
+    ///
+    /// Pass through all variables whose name starts with `MY_APP_`, for example `MY_APP_HOST` and
+    /// `MY_APP_PORT`:
+    ///
+    /// ```rust
+    /// # use gungraun::{binary_benchmark_group};
+    /// # binary_benchmark_group!(
+    /// #    name = my_group,
+    /// #    benchmarks = |_group: &mut BinaryBenchmarkGroup| {});
+    /// use gungraun::{BinaryBenchmarkConfig, main};
+    ///
+    /// # fn main() {
+    /// main!(
+    ///     config = BinaryBenchmarkConfig::default().pass_through_env("MY_APP_*"),
+    ///     binary_benchmark_groups = my_group
+    /// );
+    /// # }
+    /// ```
     pub fn pass_through_env<K>(&mut self, key: K) -> &mut Self
     where
         K: Into<OsString>,
@@ -1172,7 +1197,8 @@ impl BinaryBenchmarkConfig {
 
     /// Specify multiple pass-through environment variables
     ///
-    /// See also [`crate::BinaryBenchmarkConfig::pass_through_env`].
+    /// Each key can also be a wildcard pattern. See
+    /// [`crate::BinaryBenchmarkConfig::pass_through_env`] for more details.
     ///
     /// # Examples
     ///

@@ -123,6 +123,11 @@ Options:
           - `KEY=VALUE`: Set `KEY` to `VALUE` explicitly
           - `KEY`: Resolve `KEY` from the current environment and pass its value
 
+          A `KEY` without a value can be a wildcard pattern to pass through all variables of the
+          current environment with a matching name. The pattern can contain `*` to match any amount
+          of characters, `?` to match a single character and classes `[...]` with the same syntax as
+          the `FILTER` argument.
+
           Multiple key-value pairs can be specified in a single invocation using space-separated
           values (posix-style quoting of values is supported). The `--envs` argument can also be
           specified multiple times to accumulate environment variables.
@@ -133,6 +138,7 @@ Options:
           Examples:
             * `--envs=FOO=bar` (set FOO to "bar")
             * `--envs=FOO` (pass the original value of FOO from current environment)
+            * `--envs='FOO_*'` (pass all variables starting with FOO_ from current environment)
             * `--envs='FOO=bar BAZ=qux'` (set multiple variables and once)
             * `--envs=FOO=bar --envs=BAZ=qux` (accumulate multiple times)
 

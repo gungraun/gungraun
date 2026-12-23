@@ -13,6 +13,7 @@
 #   - Test environment variables
 #   - Single environment variable pass-through via pass_through_env
 #   - Multiple environment variables pass-through via pass_through_envs
+#   - Environment variables pass-through via a wildcard pattern in pass_through_env
 #   - Custom environment variable setting via env
 #   - Multiple custom variables via envs
 #   - env_clear with true and false values to isolate environment
@@ -21,6 +22,7 @@
 #
 # Expected Outcomes:
 #   - Passed-through variables available to benchmark process
+#   - Variables not matching a pass-through pattern are not available
 #   - Custom variables set correctly in benchmark environment
 #   - env_clear removes non-passed-through variables from environment
 #   - Configuration inheritance works correctly across levels
@@ -32,6 +34,7 @@ groups:
         envs:
           __GUNGRAUN_TEST_VAR_1: yes
           __GUNGRAUN_TEST_VAR_2: no
+          __GUNGRAUN_OTHER_TEST_VAR: yes
         expected:
           files: expected_files.1.yml
           stdout: expected_stdout.1
@@ -40,6 +43,7 @@ groups:
         envs:
           __GUNGRAUN_TEST_VAR_1: yes
           __GUNGRAUN_TEST_VAR_2: no
+          __GUNGRAUN_OTHER_TEST_VAR: yes
         expected:
           files: expected_files.2.yml
           stdout: expected_stdout.2

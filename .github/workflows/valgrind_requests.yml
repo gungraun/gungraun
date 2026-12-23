@@ -37,9 +37,11 @@ jobs:
           - toolchain: stable
             os: macos-26-intel
             required: true
-          - toolchain: stable
-            os: macos-26
-            required: false
+          # FIX: Disabled until https://github.com/actions/runner-images/issues/15291
+          # is fixed
+          # - toolchain: stable
+          #   os: macos-26
+          #   required: false
     # The `rust-toolchain.toml` overrides the default toolchain set by the
     # `dtolnay/rust-toolchain` action with `stable`. Without an explicit
     # `RUSTUP_TOOLCHAIN` all matrix entries build with `stable` and the MSRV is
@@ -182,8 +184,10 @@ jobs:
         include:
           - os: macos-26-intel
             required: true
-          - os: macos-26
-            required: false
+          # FIX: Disabled until https://github.com/actions/runner-images/issues/15291
+          # is fixed
+          # - os: macos-26
+          #   required: false
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable

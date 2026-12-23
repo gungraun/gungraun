@@ -111,12 +111,9 @@ dependencies = [
 
 [[package]]
 name = "approx"
-version = "0.7.0"
+version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b26ef1abb587d09002f7f3167b3fffc877cbcbb4639fb6c1a701579b4510757a"
-dependencies = [
- "paste",
-]
+checksum = "28ac12ddbd5e72509982e9f80db596a54bbf212bf464cfffd33a91c19f210c49"
 
 [[package]]
 name = "arrayvec"
@@ -801,7 +798,7 @@ name = "gungraun-runner"
 version = "0.20.2"
 dependencies = [
  "anyhow",
- "approx 0.7.0",
+ "approx 0.7.2",
  "bincode-next",
  "bon",
  "cargo_metadata",

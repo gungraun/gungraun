@@ -14,38 +14,21 @@ error: expected attribute arguments in parentheses: `bench::missing_parentheses(
 9 | #[bench::missing_parentheses]
   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error[E0428]: the name `__gungraun_wrapper_id_mod_same` is defined multiple times
-  --> tests/ui/lib_bench/test_library_benchmark_invalid_bench_id.rs:12:1
-   |
-12 | #[library_benchmark]
-   | ^^^^^^^^^^^^^^^^^^^^ `__gungraun_wrapper_id_mod_same` redefined here
-   |
-   = note: `__gungraun_wrapper_id_mod_same` must be defined only once in the type namespace of this module
-   = note: this error originates in the attribute macro `library_benchmark` (in Nightly builds, run with -Z macro-backtrace for more info)
+error: Duplicate benchmark id: `same`
 
-error[E0428]: the name `__run_same` is defined multiple times
-  --> tests/ui/lib_bench/test_library_benchmark_invalid_bench_id.rs:12:1
-   |
-12 | #[library_benchmark]
-   | ^^^^^^^^^^^^^^^^^^^^ `__run_same` redefined here
-   |
-   = note: `__run_same` must be defined only once in the value namespace of this module
-   = note: this error originates in the attribute macro `library_benchmark` (in Nightly builds, run with -Z macro-backtrace for more info)
+         = help: The ids must be unique within the same `#[library_benchmark]`
 
-error[E0428]: the name `__gungraun_wrapper_id_mod_same_0` is defined multiple times
-  --> tests/ui/lib_bench/test_library_benchmark_invalid_bench_id.rs:21:1
+  --> tests/ui/lib_bench/test_library_benchmark_invalid_bench_id.rs:14:1
    |
-21 | #[library_benchmark]
-   | ^^^^^^^^^^^^^^^^^^^^ `__gungraun_wrapper_id_mod_same_0` redefined here
-   |
-   = note: `__gungraun_wrapper_id_mod_same_0` must be defined only once in the type namespace of this module
-   = note: this error originates in the attribute macro `library_benchmark` (in Nightly builds, run with -Z macro-backtrace for more info)
+14 | #[bench::same()]
+   | ^^^^^^^^^^^^^^^^
 
-error[E0428]: the name `__run_same_0` is defined multiple times
-  --> tests/ui/lib_bench/test_library_benchmark_invalid_bench_id.rs:21:1
+error: Duplicate benchmark id: `same_0`
+
+         = help: The ids must be unique within the same `#[library_benchmark]`
+         = note: `#[benches::same]` creates the ids `same_0`, `same_1`, ... by appending the index of each benchmark to its id
+
+  --> tests/ui/lib_bench/test_library_benchmark_invalid_bench_id.rs:23:1
    |
-21 | #[library_benchmark]
-   | ^^^^^^^^^^^^^^^^^^^^ `__run_same_0` redefined here
-   |
-   = note: `__run_same_0` must be defined only once in the value namespace of this module
-   = note: this error originates in the attribute macro `library_benchmark` (in Nightly builds, run with -Z macro-backtrace for more info)
+23 | #[benches::same(1)]
+   | ^^^^^^^^^^^^^^^^^^^

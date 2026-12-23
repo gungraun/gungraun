@@ -13,8 +13,8 @@ use syn::{
 };
 
 use crate::common::{
-    self, BenchesArgs, BenchesConsts, File, format_ident, pattern_to_single_function_ident,
-    truncate_str_utf8,
+    self, BenchIds, BenchesArgs, BenchesConsts, File, format_ident,
+    pattern_to_single_function_ident, truncate_str_utf8,
 };
 use crate::{CargoMetadata, defaults};
 
@@ -805,6 +805,7 @@ impl LibraryBenchmark {
     ) -> syn::Result<()> {
         let bench: syn::PathSegment = parse_quote!(bench);
         let benches: syn::PathSegment = parse_quote!(benches);
+        let mut ids = BenchIds::new("library_benchmark");
 
         for attr in &item_fn.attrs {
             let mut path_segments = attr.path().segments.iter();
@@ -826,13 +827,15 @@ impl LibraryBenchmark {
                             note = "#[bench::my_id(...)]"
                         );
                     };
-                    self.benches.push(Bench::parse_bench_attribute(
+                    let bench = Bench::parse_bench_attribute(
                         item_fn,
                         attr,
                         id,
                         &self.setup,
                         &self.teardown,
-                    )?);
+                    )?;
+                    ids.insert_bench(attr, &bench.id);
+                    self.benches.push(bench);
                 }
                 Some(segment) if segment == &benches => {
                     if attr.path().segments.len() > 2 {
@@ -851,14 +854,19 @@ impl LibraryBenchmark {
                             note = "#[benches::my_id(...)]"
                         );
                     };
-                    self.benches.extend(Bench::parse_benches_attribute(
+                    let benches = Bench::parse_benches_attribute(
                         item_fn,
                         attr,
                         &id,
                         &self.setup,
                         &self.teardown,
                         cargo_meta,
-                    )?);
+                    )?;
+                    let is_iter = benches
+                        .iter()
+                        .any(|bench| matches!(bench.mode, BenchMode::Iter(_)));
+                    ids.insert_benches(attr, &id, benches.iter().map(|bench| &bench.id), is_iter);
+                    self.benches.extend(benches);
                 }
                 Some(segment) => {
                     #[rustfmt::skip]

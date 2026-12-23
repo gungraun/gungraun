@@ -1,0 +1,127 @@
+error: Duplicate benchmark id: `same`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+
+ --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:9:5
+  |
+9 |     #[bench::same()]
+  |     ^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark ids: `same_0`, `same_1`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+         = note: `#[benches::same]` creates the ids `same_0`, `same_1`, ... by appending the index of each benchmark to its id
+
+  --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:20:5
+   |
+20 |     #[benches::same(3, 4)]
+   |     ^^^^^^^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark id: `same_0`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+         = note: `#[benches::same]` creates the ids `same_0`, `same_1`, ... by appending the index of each benchmark to its id
+
+  --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:31:5
+   |
+31 |     #[benches::same(4)]
+   |     ^^^^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark id: `same_1`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+         = note: `#[benches::same]` creates the ids `same_0`, `same_1`, ... by appending the index of each benchmark to its id
+
+  --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:42:5
+   |
+42 |     #[benches::same(2, 3)]
+   |     ^^^^^^^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark id: `same_0`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+         = note: `#[benches::same]` creates the ids `same_0`, `same_1`, ... by appending the index of each benchmark to its id
+
+  --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:53:5
+   |
+53 |     #[bench::same_0(3)]
+   |     ^^^^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark id: `same`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+
+  --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:64:5
+   |
+64 |     #[benches::same(iter = vec![2, 3])]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark id: `same_0`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+         = note: `#[benches::same(iter = ...)]` creates the ids `same_0`, `same_1`, ... at runtime by appending the index of each element of `iter` to its id. The number of elements is unknown at compile time, so every id of this form is reserved
+
+  --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:75:5
+   |
+75 |     #[bench::same_0(3)]
+   |     ^^^^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark ids: `same_0`, `same_1`, `same_10`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+         = note: `#[benches::same(iter = ...)]` creates the ids `same_0`, `same_1`, ... at runtime by appending the index of each element of `iter` to its id. The number of elements is unknown at compile time, so every id of this form is reserved
+
+  --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:88:5
+   |
+88 |     #[benches::same(iter = vec![4, 5])]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark ids: `same_0`, `same_1`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+         = note: `#[benches::same]` creates the ids `same_0`, `same_1`, ... by appending the index of each benchmark to its id
+         = note: `#[benches::same(iter = ...)]` creates the ids `same_0`, `same_1`, ... at runtime by appending the index of each element of `iter` to its id. The number of elements is unknown at compile time, so every id of this form is reserved
+
+  --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:99:5
+   |
+99 |     #[benches::same(3, 4)]
+   |     ^^^^^^^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark ids: `same_0`, `same_1`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+         = note: `#[benches::same]` creates the ids `same_0`, `same_1`, ... by appending the index of each benchmark to its id
+         = note: `#[benches::same(iter = ...)]` creates the ids `same_0`, `same_1`, ... at runtime by appending the index of each element of `iter` to its id. The number of elements is unknown at compile time, so every id of this form is reserved
+
+   --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:110:5
+    |
+110 |     #[benches::same(iter = vec![3, 4])]
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark id: `same_2`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+         = note: `#[benches::same]` creates the ids `same_0`, `same_1`, ... by appending the index of each benchmark to its id
+
+   --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:121:5
+    |
+121 |     #[benches::same(file = "crates/gungraun/tests/fixtures/numbers.fix")]
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark id: `same`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+
+   --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:132:5
+    |
+132 |     #[bench::same()]
+    |     ^^^^^^^^^^^^^^^^
+
+error: Duplicate benchmark id: `same`
+
+         = help: The ids must be unique within the same `#[binary_benchmark]`
+
+   --> tests/ui/bin_bench/test_binary_benchmark_duplicate_bench_id_when_invalid.rs:133:5
+    |
+133 |     #[bench::same()]
+    |     ^^^^^^^^^^^^^^^^

@@ -1,19 +1,21 @@
 //! spell-checker: ignore punct
 
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::fs::File as StdFile;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::vec::Vec;
 
-use proc_macro_error3::{abort, emit_error};
+use proc_macro_error3::{Diagnostic, Level, abort, diagnostic, emit_error};
 use proc_macro2::{Span, TokenStream};
 use quote::{ToTokens, TokenStreamExt, format_ident, quote, quote_spanned};
 use syn::parse::Parse;
 use syn::spanned::Spanned;
 use syn::{
-    Expr, ExprArray, ExprPath, GenericParam, Generics, Ident, LitStr, MetaList, MetaNameValue, Pat,
-    Token, parse_quote_spanned, parse2,
+    Attribute, Expr, ExprArray, ExprPath, GenericParam, Generics, Ident, LitStr, MetaList,
+    MetaNameValue, Pat, Token, parse_quote_spanned, parse2,
 };
 
 use crate::CargoMetadata;
@@ -44,6 +46,28 @@ pub struct Bench {
 /// The `config` parameter of the `#[bench]` or `#[benches]` attribute
 #[derive(Debug, Default, Clone)]
 pub struct BenchConfig(pub Option<Expr>);
+
+/// The benchmark ids of all `#[bench]` and `#[benches]` attributes of a single benchmark function
+///
+/// This structure is used to report duplicate ids. The ids are compared after the expansion of the
+/// `#[benches]` attribute, which creates the ids `id_0`, `id_1`, ... unless `iter` is used. So,
+/// `#[bench::id_0]` and `#[benches::id(args = [...])]` are duplicates.
+///
+/// `#[benches::id(iter = ...)]` keeps the plain `id` for the generated items, so it is a duplicate
+/// of `#[bench::id]`. But at runtime, its benchmarks get the ids `id_0`, `id_1`, ... and the number
+/// of them is unknown at compile time. So, any other id of the form `id_<index>` is reported, too,
+/// for example `#[bench::id_0]` or `#[benches::id(args = [...])]`. Another `#[benches]` with `iter`
+/// doesn't collide with these runtime ids unless it has the same id: `#[benches::id_0(iter = ...)]`
+/// creates `id_0_0`, `id_0_1`, ... at runtime.
+#[derive(Debug)]
+pub struct BenchIds {
+    /// Maps each id to the id of the `#[benches]` attribute it was created from by appending an
+    /// index, or to `None` if the id is the id as written in the attribute
+    ids: BTreeMap<String, Option<String>>,
+    /// The ids of the `#[benches]` attributes with the `iter` parameter
+    iter_ids: BTreeSet<String>,
+    macro_name: &'static str,
+}
 
 /// This struct stores multiple `Args` as needed by the `#[benches]` attribute
 #[derive(Debug, Clone, Default)]
@@ -363,6 +387,162 @@ impl BenchConfig {
 
     pub fn is_some(&self) -> bool {
         self.0.is_some()
+    }
+}
+
+impl BenchIds {
+    /// Create a new `BenchIds` for the benchmark macro with the given name
+    ///
+    /// The `macro_name` is the name of the macro without `#[]`, for example `library_benchmark`.
+    pub fn new(macro_name: &'static str) -> Self {
+        Self {
+            ids: BTreeMap::new(),
+            iter_ids: BTreeSet::new(),
+            macro_name,
+        }
+    }
+
+    /// Record the id of a `#[bench]` attribute
+    ///
+    /// Emits an error spanning the `attr` if the `id` is a duplicate.
+    pub fn insert_bench(&mut self, attr: &Attribute, id: &Ident) {
+        self.insert_benches(attr, id, [id], false);
+    }
+
+    /// Record the ids created by a `#[benches]` attribute
+    ///
+    /// The `id` is the id as written in the attribute and `ids` are the ids of the benchmarks the
+    /// attribute creates. If `is_iter` is true, the attribute uses the `iter` parameter and `ids`
+    /// only contains the `id` itself. Emits an error spanning the `attr` if any of the `ids` is a
+    /// duplicate.
+    pub fn insert_benches<'a, I>(&mut self, attr: &Attribute, id: &Ident, ids: I, is_iter: bool)
+    where
+        I: IntoIterator<Item = &'a Ident>,
+    {
+        let id = id.to_string();
+        let mut duplicates = vec![];
+        let mut benches_ids = vec![];
+        let mut iter_ids = vec![];
+
+        for new_id in ids {
+            let new_id = new_id.to_string();
+            let source = (new_id != id).then(|| id.clone());
+
+            match self.ids.entry(new_id) {
+                Entry::Occupied(entry) => {
+                    for benches_id in [source.as_ref(), entry.get().as_ref()]
+                        .into_iter()
+                        .flatten()
+                    {
+                        if !benches_ids.contains(benches_id) {
+                            benches_ids.push(benches_id.clone());
+                        }
+                    }
+                    duplicates.push(entry.key().clone());
+                }
+                Entry::Vacant(entry) => {
+                    let new_id = entry.key().clone();
+                    entry.insert(source.clone());
+
+                    // The benchmarks of `#[benches::iter_id(iter = ...)]` get the ids
+                    // `iter_id_0`, `iter_id_1`, ... at runtime
+                    if !is_iter && let Some(iter_id) = self.runtime_iter_id(&new_id) {
+                        if let Some(benches_id) = source
+                            && !benches_ids.contains(&benches_id)
+                        {
+                            benches_ids.push(benches_id);
+                        }
+                        if !iter_ids.contains(&iter_id) {
+                            iter_ids.push(iter_id);
+                        }
+                        duplicates.push(new_id);
+                    }
+                }
+            }
+        }
+
+        if is_iter {
+            // The ids which were recorded before this `#[benches]` attribute with `iter` and
+            // collide with the ids it creates at runtime
+            let prefix = format!("{id}_");
+            let mut runtime_duplicates = self
+                .ids
+                .range(prefix.clone()..)
+                .take_while(|(other, _)| other.starts_with(&prefix))
+                .filter(|(other, _)| {
+                    !self.iter_ids.contains(*other) && is_runtime_index(&other[prefix.len()..])
+                })
+                .map(|(other, source)| (other.clone(), source.clone()))
+                .collect::<Vec<_>>();
+            // Sort numerically by index. The index has no leading zeros, so a shorter id has the
+            // smaller index.
+            runtime_duplicates.sort_by(|(a, _), (b, _)| a.len().cmp(&b.len()).then(a.cmp(b)));
+
+            if !runtime_duplicates.is_empty() {
+                iter_ids.push(id.clone());
+            }
+            for (other, source) in runtime_duplicates {
+                if let Some(benches_id) = source
+                    && !benches_ids.contains(&benches_id)
+                {
+                    benches_ids.push(benches_id);
+                }
+                duplicates.push(other);
+            }
+
+            self.iter_ids.insert(id);
+        }
+
+        if duplicates.is_empty() {
+            return;
+        }
+
+        let message = if let [duplicate] = duplicates.as_slice() {
+            format!("Duplicate benchmark id: `{duplicate}`")
+        } else {
+            format!(
+                "Duplicate benchmark ids: {}",
+                duplicates
+                    .iter()
+                    .map(|duplicate| format!("`{duplicate}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        };
+        let help = format!(
+            "The ids must be unique within the same `#[{}]`",
+            self.macro_name
+        );
+
+        let notes = benches_ids
+            .iter()
+            .map(|id| {
+                format!(
+                    "`#[benches::{id}]` creates the ids `{id}_0`, `{id}_1`, ... by appending the \
+                     index of each benchmark to its id"
+                )
+            })
+            .chain(iter_ids.iter().map(|id| {
+                format!(
+                    "`#[benches::{id}(iter = ...)]` creates the ids `{id}_0`, `{id}_1`, ... at \
+                     runtime by appending the index of each element of `iter` to its id. The \
+                     number of elements is unknown at compile time, so every id of this form is \
+                     reserved"
+                )
+            }));
+
+        notes
+            .fold(
+                diagnostic!(attr, Level::Error, message; help = help),
+                Diagnostic::note,
+            )
+            .emit();
+    }
+
+    /// Return the id of a `#[benches]` attribute with `iter` that creates `id` at runtime
+    fn runtime_iter_id(&self, id: &str) -> Option<String> {
+        let (iter_id, index) = id.rsplit_once('_')?;
+        (is_runtime_index(index) && self.iter_ids.contains(iter_id)).then(|| iter_id.to_owned())
     }
 }
 
@@ -899,6 +1079,18 @@ pub fn format_ident(prefix: &str, ident: Option<&Ident>) -> Ident {
 
 pub fn format_indexed_ident(ident: &Ident, index: usize) -> Ident {
     format_ident!("{ident}_{index}")
+}
+
+/// Return true if `string` is an index as appended to the id of `#[benches]` with `iter` at runtime
+///
+/// The runtime formats the index with `{id}_{index}`, so the index is a decimal number without
+/// leading zeros.
+fn is_runtime_index(string: &str) -> bool {
+    match string.as_bytes() {
+        [b'0'] => true,
+        [] | [b'0', ..] => false,
+        bytes => bytes.iter().all(u8::is_ascii_digit),
+    }
 }
 
 pub fn pattern_to_single_function_ident(

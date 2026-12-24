@@ -37,6 +37,21 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- ([#837]): `#[library_benchmark]` and `#[binary_benchmark]` now report a
+  `Duplicate benchmark id` error at the `#[bench]` or `#[benches]` attribute
+  that repeats an id of the same benchmark function. The ids of `#[benches]` are
+  compared after the index is appended, so `#[bench::my_id_0]` and
+  `#[benches::my_id(args = [...])]` are duplicates. Previously, the compiler
+  reported items defined multiple times inside the generated code. The
+  benchmarks of `#[benches::my_id(iter = ...)]` get the ids `my_id_0`,
+  `my_id_1`, ... at runtime, so an explicit id of this form next to it, like
+  `#[bench::my_id_0]`, is reported, too. Previously, this compiled and both
+  benchmarks ran with the same id.
+
+[#837]: https://github.com/gungraun/gungraun/issues/837
+
 ## [0.20.2] - 2026-12-22
 
 ### Changed

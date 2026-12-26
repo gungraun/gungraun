@@ -25,7 +25,7 @@ categories = ["development-tools::profiling", "development-tools::testing"]
 anyhow = { version = "1.0.46" }
 approx = { version = "0.7" }
 assert_cmd = { version = "2.0" }
-bincode-next = { version = ">=2,<=3.1", default-features = false, features = [
+bincode-next = { version = ">=2.1,<=3.1", default-features = false, features = [
   "serde",
   "std",
 ] }

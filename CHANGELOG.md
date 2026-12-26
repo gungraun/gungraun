@@ -37,6 +37,13 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- Perf soft limits now use the same `alpha` as the terminal output, even when
+  limits are set on the command line or overridden in a benchmark.
+- Benchmarks with `fail_fast(true)` now also stop at the first regression with
+  command-line limits. Use `--regression-fail-fast=false` to turn this off.
+
 ## [0.20.2] - 2026-12-22
 
 ### Changed

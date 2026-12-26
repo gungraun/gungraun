@@ -3,7 +3,7 @@
    drd:ConflictingAccess
    ...
    fun:*stack_overflow11thread_info16set_current_info*
-   fun:*stack_overflow3imp12make_handler*
+   fun:*stack_overflow*12make_handler*
    fun:new
    fun:*Thread3new12thread_start*
    ...

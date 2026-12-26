@@ -125,7 +125,7 @@ mod targeted_enum_impls {
             Targets(map: HashMap<String, Vec<String>>) => map
                 .get(target_triple)
                 .or_else(|| map.get("default"))
-                .map_or_else(|| &[], Vec::as_slice),
+                .map_or(&[], Vec::as_slice),
         }
         resolve(target_triple) -> &[String]
     }

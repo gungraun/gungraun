@@ -28,7 +28,7 @@
 
 use std::env::ArgsOs;
 use std::ffi::OsString;
-use std::io::{BufReader, stdin};
+use std::io::stdin;
 use std::path::PathBuf;
 use std::str::FromStr;
 
@@ -240,7 +240,7 @@ where
     T: serde::de::DeserializeOwned,
 {
     bincode_next::serde::decode_from_reader(
-        BufReader::new(stdin().lock()),
+        bincode_next::IoReader::new(stdin().lock()),
         bincode_next::config::legacy(),
     )
     .with_context(|| "Failed to decode configuration")

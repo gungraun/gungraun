@@ -675,17 +675,14 @@ impl From<api::Delay> for Delay {
             (Duration::ZERO, Duration::ZERO)
         } else {
             let mut poll = value.poll.unwrap_or(DEFAULT_DELAY_POLL);
-            let timeout = value.timeout.map_or_else(
-                || DEFAULT_DELAY_TIMEOUT,
-                |t| {
-                    if t < MIN_DELAY_TIMEOUT {
-                        warn!("The minimum timeout setting is {MIN_DELAY_TIMEOUT:?}");
-                        MIN_DELAY_TIMEOUT
-                    } else {
-                        t
-                    }
-                },
-            );
+            let timeout = value.timeout.map_or(DEFAULT_DELAY_TIMEOUT, |t| {
+                if t < MIN_DELAY_TIMEOUT {
+                    warn!("The minimum timeout setting is {MIN_DELAY_TIMEOUT:?}");
+                    MIN_DELAY_TIMEOUT
+                } else {
+                    t
+                }
+            });
 
             if poll >= timeout {
                 warn!(

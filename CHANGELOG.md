@@ -37,6 +37,12 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- Library benchmarks now filter Perf's `Events enabled` and `Events disabled`
+  messages based on the tool whose output is shown, not the configured default
+  tool.
+
 ## [0.20.2] - 2026-12-22
 
 ### Changed

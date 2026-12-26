@@ -709,7 +709,26 @@ impl ToolConfigBuilder {
             meta_limits.unwrap_or(ToolRegressionConfig::None)
         };
 
-        if let Some(fail_fast) = meta.args.regression_fail_fast {
+        // All event sets of a perf spec share the same `alpha`, so the first one is sufficient.
+        if let ToolRegressionConfig::Perf(config) = &mut regression_config
+            && let Some(ToolConfigOptions::Perf(perf)) = self.options.first()
+        {
+            config.alpha = perf.alpha;
+        }
+
+        let spec_fail_fast = self.tool_spec.as_ref().and_then(|spec| {
+            match (self.tool, spec.regression_config.as_ref()?) {
+                (Tool::Callgrind, api::ToolRegressionConfig::Callgrind(config)) => config.fail_fast,
+                (Tool::Cachegrind, api::ToolRegressionConfig::Cachegrind(config)) => {
+                    config.fail_fast
+                }
+                (Tool::DHAT, api::ToolRegressionConfig::Dhat(config)) => config.fail_fast,
+                (Tool::Perf, api::ToolRegressionConfig::Perf(config)) => config.fail_fast,
+                _ => None,
+            }
+        });
+
+        if let Some(fail_fast) = meta.args.regression_fail_fast.or(spec_fail_fast) {
             match &mut regression_config {
                 ToolRegressionConfig::Callgrind(callgrind_regression_config) => {
                     callgrind_regression_config.fail_fast = fail_fast;
@@ -1410,18 +1429,40 @@ fn validate_perf_sample_duration(sample_duration: Option<Duration>) -> Result<Op
 
 #[cfg(test)]
 mod tests {
+    mod helpers {
+        use api::EventKind::*;
+
+        use super::*;
+        use crate::api::{CallgrindRegressionConfig, ToolRegressionConfig};
+
+        /// Invalid callgrind [`ToolSpec`]
+        ///
+        /// [`Ir`] is an integer metric, so its hard limit must be a [`Limit::Int`] but it is a
+        /// [`Limit::Float`].
+        pub fn invalid_callgrind_spec() -> ToolSpec {
+            tool_spec_f()
+                .tool(Tool::Callgrind)
+                .regression_config(ToolRegressionConfig::Callgrind(CallgrindRegressionConfig {
+                    fail_fast: Some(true),
+                    hard_limits: vec![(Ir.into(), Limit::Float(10.0))],
+                    soft_limits: vec![(Ir.into(), 10.0)],
+                }))
+                .fx()
+        }
+    }
+
     use std::collections::HashMap;
     use std::time::Duration;
 
     use rstest::rstest;
 
     use super::*;
-    use crate::api::ToolSpecOptions;
+    use crate::api::{Limit, ToolSpecOptions};
     use crate::fixtures::api::dhat_spec_f;
     use crate::fixtures::perf::{perf_config_f, perf_spec_f};
     use crate::fixtures::{
-        metadata_f, tool_config_builder_f, tool_config_f, tool_configs_f, tool_output_path_f,
-        tool_spec_f,
+        metadata_f, module_path_f, tool_config_builder_f, tool_config_f, tool_configs_f,
+        tool_output_path_f, tool_spec_f,
     };
 
     #[test]
@@ -2058,5 +2099,232 @@ mod tests {
             .fx();
 
         resolve_tool_spec_options(&spec, Tool::Perf, None).unwrap_err();
+    }
+
+    #[rstest]
+    #[case::callgrind(Tool::Callgrind, "--callgrind-limits=ir=5%")]
+    #[case::cachegrind(Tool::Cachegrind, "--cachegrind-limits=ir=5%")]
+    #[case::dhat(Tool::DHAT, "--dhat-limits=totalbytes=5%")]
+    #[case::perf(Tool::Perf, "--perf-limits=cycles=5%")]
+    fn test_when_cli_limits_replace_spec_limits_then_fail_fast_follows_precedence(
+        #[case] tool: Tool,
+        #[case] limits: &str,
+        #[values(
+            (true, None, true),
+            (true, Some("--regression-fail-fast=false"), false),
+            (false, Some("--regression-fail-fast=true"), true)
+        )]
+        precedence: (bool, Option<&str>, bool),
+    ) {
+        let (spec_fail_fast, cli_override, expected_fail_fast) = precedence;
+        let fail_fast = Some(spec_fail_fast);
+        let (options, regression_config) = match tool {
+            Tool::Callgrind => (
+                ToolSpecOptions::None,
+                api::ToolRegressionConfig::Callgrind(api::CallgrindRegressionConfig {
+                    fail_fast,
+                    hard_limits: vec![(api::EventKind::Ir.into(), api::Limit::Int(100))],
+                    soft_limits: vec![(api::EventKind::Ir.into(), 10.0)],
+                }),
+            ),
+            Tool::Cachegrind => (
+                ToolSpecOptions::None,
+                api::ToolRegressionConfig::Cachegrind(api::CachegrindRegressionConfig {
+                    fail_fast,
+                    hard_limits: vec![(api::CachegrindMetric::Ir.into(), api::Limit::Int(100))],
+                    soft_limits: vec![(api::CachegrindMetric::Ir.into(), 10.0)],
+                }),
+            ),
+            Tool::DHAT => (
+                ToolSpecOptions::Dhat(dhat_spec_f().fx()),
+                api::ToolRegressionConfig::Dhat(api::DhatRegressionConfig {
+                    fail_fast,
+                    hard_limits: vec![(api::DhatMetric::TotalBytes.into(), api::Limit::Int(100))],
+                    soft_limits: vec![(api::DhatMetric::TotalBytes.into(), 10.0)],
+                }),
+            ),
+            Tool::Perf => (
+                ToolSpecOptions::Perf(perf_spec_f().fx()),
+                api::ToolRegressionConfig::Perf(api::PerfRegressionConfig {
+                    alpha: None,
+                    fail_fast,
+                    hard_limits: vec![("cycles".to_owned(), None, api::Limit::Int(100))],
+                    soft_limits: vec![("cycles".to_owned(), 10.0)],
+                }),
+            ),
+            _ => unreachable!("unexpected tool {tool}"),
+        };
+        let spec = tool_spec_f()
+            .tool(tool)
+            .options(options)
+            .regression_config(regression_config)
+            .fx();
+        let configs = tool_config_builder_f()
+            .tool(tool)
+            .tool_spec(spec)
+            .raw_command_line_args(std::iter::once(limits).chain(cli_override))
+            .fx()
+            .build()
+            .unwrap();
+
+        assert_eq!(configs.len(), 1);
+        let actual_fail_fast = match (&configs[0].options, &configs[0].regression_config) {
+            (ToolConfigOptions::Callgrind, ToolRegressionConfig::Callgrind(regression)) => {
+                assert_eq!(regression.soft_limits, [(api::EventKind::Ir, 5.0)]);
+                assert_eq!(regression.hard_limits, []);
+                regression.fail_fast
+            }
+            (ToolConfigOptions::Cachegrind, ToolRegressionConfig::Cachegrind(regression)) => {
+                assert_eq!(regression.soft_limits, [(api::CachegrindMetric::Ir, 5.0)]);
+                assert_eq!(regression.hard_limits, []);
+                regression.fail_fast
+            }
+            (ToolConfigOptions::DHAT(_), ToolRegressionConfig::Dhat(regression)) => {
+                assert_eq!(regression.soft_limits, [(api::DhatMetric::TotalBytes, 5.0)]);
+                assert_eq!(regression.hard_limits, []);
+                regression.fail_fast
+            }
+            (ToolConfigOptions::Perf(_), ToolRegressionConfig::Perf(regression)) => {
+                assert_eq!(
+                    regression.soft_limits,
+                    [(api::PerfMetric("cycles".to_owned()), 5.0)]
+                );
+                assert_eq!(regression.hard_limits, []);
+                regression.fail_fast
+            }
+            _ => unreachable!("expected {tool} options and regression config"),
+        };
+        assert_eq!(actual_fail_fast, expected_fail_fast, "{tool} fail_fast");
+    }
+
+    #[test]
+    fn test_when_cli_perf_limits_and_no_spec_then_regression_uses_defaults() {
+        let configs = tool_config_builder_f()
+            .tool(Tool::Perf)
+            .raw_command_line_args(["--perf-limits=cycles=5%"])
+            .fx()
+            .build()
+            .unwrap();
+        let (ToolConfigOptions::Perf(options), ToolRegressionConfig::Perf(regression)) =
+            (&configs[0].options, &configs[0].regression_config)
+        else {
+            unreachable!("expected perf options and regression config");
+        };
+        assert_eq!(options.alpha, 0.05);
+        assert_eq!(regression.alpha, options.alpha);
+        assert!(!regression.fail_fast);
+    }
+
+    #[test]
+    fn test_when_cli_perf_limits_replace_spec_limits_then_each_event_set_uses_spec_alpha() {
+        let spec = tool_spec_f()
+            .tool(Tool::Perf)
+            .options(ToolSpecOptions::Perf(
+                perf_spec_f()
+                    .alpha(0.01)
+                    .events(["cycles", "instructions"])
+                    .fx(),
+            ))
+            .regression_config(api::ToolRegressionConfig::Perf(api::PerfRegressionConfig {
+                alpha: Some(0.01),
+                hard_limits: vec![("instructions".to_owned(), None, Limit::Int(100))],
+                soft_limits: vec![("instructions".to_owned(), 10.0)],
+                ..Default::default()
+            }))
+            .fx();
+
+        let builder = tool_config_builder_f()
+            .tool(Tool::Perf)
+            .tool_spec(spec)
+            .raw_command_line_args(["--perf-limits=cycles=5%"])
+            .fx();
+
+        let configs = builder.build().unwrap();
+
+        assert_eq!(configs.len(), 2);
+        for config in configs {
+            let (ToolConfigOptions::Perf(options), ToolRegressionConfig::Perf(regression)) =
+                (&config.options, &config.regression_config)
+            else {
+                unreachable!("expected perf options and regression config");
+            };
+
+            assert_eq!(options.alpha, 0.01);
+            assert_eq!(
+                regression.soft_limits,
+                [(api::PerfMetric("cycles".to_owned()), 5.0)]
+            );
+            assert_eq!(regression.hard_limits, []);
+            assert_eq!(regression.alpha, options.alpha);
+        }
+    }
+
+    #[test]
+    fn test_when_invalid_spec_limits_are_not_overridden_then_builder_rejects_them() {
+        let error = ToolConfigBuilder::new(
+            Tool::Callgrind,
+            Some(helpers::invalid_callgrind_spec()),
+            true,
+            &HashMap::new(),
+            &module_path_f().fx(),
+            None,
+            &metadata_f().fx(),
+            &RawToolArgs::default(),
+            &EntryPoint::Default,
+            None,
+        )
+        .unwrap_err();
+
+        assert!(error.to_string().contains("Invalid limits"));
+    }
+
+    #[test]
+    fn test_when_invalid_spec_limits_are_overridden_then_fail_fast_is_preserved() {
+        let builder = tool_config_builder_f()
+            .tool(Tool::Callgrind)
+            .tool_spec(helpers::invalid_callgrind_spec())
+            .raw_command_line_args(["--callgrind-limits=ir=5%"])
+            .fx();
+
+        let configs = builder.build().unwrap();
+
+        let ToolRegressionConfig::Callgrind(regression) = &configs[0].regression_config else {
+            unreachable!("expected Callgrind regression config");
+        };
+        assert_eq!(regression.soft_limits, [(api::EventKind::Ir, 5.0)]);
+        assert_eq!(regression.hard_limits, []);
+        assert!(regression.fail_fast);
+    }
+
+    #[test]
+    fn test_when_perf_regression_config_has_no_alpha_then_regression_uses_alpha_of_options() {
+        let spec = tool_spec_f()
+            .tool(Tool::Perf)
+            .options(ToolSpecOptions::Perf(perf_spec_f().alpha(0.01).fx()))
+            .regression_config(api::ToolRegressionConfig::Perf(api::PerfRegressionConfig {
+                soft_limits: vec![("cycles".to_owned(), 5.0)],
+                ..Default::default()
+            }))
+            .fx();
+
+        let builder = tool_config_builder_f()
+            .tool(Tool::Perf)
+            .tool_spec(spec)
+            .fx();
+
+        let configs = builder.build().unwrap();
+
+        let (ToolConfigOptions::Perf(options), ToolRegressionConfig::Perf(regression)) =
+            (&configs[0].options, &configs[0].regression_config)
+        else {
+            unreachable!("expected perf options and regression config");
+        };
+        assert_eq!(options.alpha, 0.01);
+        assert_eq!(
+            regression.soft_limits,
+            [(api::PerfMetric("cycles".to_owned()), 5.0)]
+        );
+        assert_eq!(regression.hard_limits, []);
+        assert_eq!(regression.alpha, options.alpha);
     }
 }

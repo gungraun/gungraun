@@ -23,7 +23,10 @@ fn get_cachegrind_hard_limits() -> Vec<(CachegrindMetric, Limit)> {
     setup = setup_worst_case_array,
     config = LibraryBenchmarkConfig::default()
         .tool(Callgrind::default()
-            .soft_limits([(EventKind::Ir, {{ callgrind_soft_limit | default(value=5.0) }})]).fail_fast({{ callgrind_fail_fast | default(value=false) }})
+            {% if not callgrind_cli_limits_only | default(value=false) -%}
+            .soft_limits([(EventKind::Ir, {{ callgrind_soft_limit | default(value=5.0) }})])
+            {% endif -%}
+            .fail_fast({{ callgrind_fail_fast | default(value=false) }})
         )
 )]
 #[bench::regress_cachegrind(
@@ -66,7 +69,10 @@ fn bench_bubble_sort_soft_limits(array: Vec<i32>) -> Vec<i32> {
     setup = setup_worst_case_array,
     config = LibraryBenchmarkConfig::default()
         .tool(Callgrind::default()
-            .hard_limits([(EventKind::Ir, {{ callgrind_hard_limit | default(value=500) }} )]).fail_fast({{ callgrind_fail_fast | default(value=false) }})
+            {% if not callgrind_cli_limits_only | default(value=false) -%}
+            .hard_limits([(EventKind::Ir, {{ callgrind_hard_limit | default(value=500) }} )])
+            {% endif -%}
+            .fail_fast({{ callgrind_fail_fast | default(value=false) }})
         )
 )]
 #[bench::regress_cachegrind(

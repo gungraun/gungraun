@@ -244,3 +244,30 @@ groups:
           dhat_array_length: 6
           perf_array_length: 20000
           perf_soft_limit: 0.0
+  # 5. Callgrind command-line limits preserve benchmark fail-fast
+  - runs:
+      # 5.1 establish the baseline, including the sentinel benchmarks
+      - args: []
+        expected:
+          files:
+            default: expected_files.1.yml
+            x86_64-unknown-freebsd: freebsd/expected_files.1.yml
+          stdout:
+            default: expected_stdout.1
+            x86_64-unknown-freebsd: freebsd/expected_stdout.1
+          no_stderr: true
+          exit_code: 0
+        template_data: {}
+      # 5.2 regress Callgrind with limits supplied only on the command line
+      - args: ["--callgrind-limits=ir=0%"]
+        expected:
+          files:
+            default: expected_files.callgrind-fail-fast.yml
+            x86_64-unknown-freebsd: freebsd/expected_files.callgrind-fail-fast.yml
+          stdout: expected_stdout.callgrind-fail-fast
+          stderr: expected_stderr.callgrind-fail-fast
+          exit_code: 3
+        template_data:
+          callgrind_array_length: 100
+          callgrind_cli_limits_only: true
+          callgrind_fail_fast: true

@@ -274,7 +274,7 @@ impl From<api::FlamegraphConfig> for Config {
                 .unwrap_or_else(|| vec![DEFAULT_EVENT_KIND]),
             direction: value
                 .direction
-                .map_or_else(|| DEFAULT_DIRECTION, std::convert::Into::into),
+                .map_or(DEFAULT_DIRECTION, std::convert::Into::into),
             title: value.title.clone(),
             subtitle: value.subtitle.clone(),
             min_width: value.min_width.unwrap_or(DEFAULT_MIN_WIDTH),

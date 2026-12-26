@@ -33,9 +33,7 @@ fn main() {
     env_logger::Builder::from_env(
         Env::default()
             .filter_or(envs::GUNGRAUN_LOG, "warn")
-            .write_style(
-                gungraun_color.map_or_else(|| envs::CARGO_TERM_COLOR, |_| envs::GUNGRAUN_COLOR),
-            ),
+            .write_style(gungraun_color.map_or(envs::CARGO_TERM_COLOR, |_| envs::GUNGRAUN_COLOR)),
     )
     .format(|buf, record| {
         writeln!(

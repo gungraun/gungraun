@@ -587,7 +587,7 @@ impl Cachegrind {
     /// Configures the limits percentages over/below which a performance regression can be assumed.
     ///
     /// DEPRECATED: Please use [`Cachegrind::soft_limits`] instead.
-    #[deprecated = "Please use Cachegrind::soft_limits instead"]
+    #[deprecated(since = "0.16.0", note = "Please use Cachegrind::soft_limits instead")]
     pub fn limits<T>(&mut self, limits: T) -> &mut Self
     where
         T: IntoIterator<Item = (CachegrindMetric, f64)>,
@@ -887,7 +887,7 @@ impl Callgrind {
     /// Configures the limits percentages over/below which a performance regression can be assumed.
     ///
     /// DEPRECATED: Use [`Callgrind::soft_limits`] instead.
-    #[deprecated = "Please use Callgrind::soft_limits instead"]
+    #[deprecated(since = "0.16.0", note = "Please use Callgrind::soft_limits instead")]
     pub fn limits<T>(&mut self, limits: T) -> &mut Self
     where
         T: IntoIterator<Item = (EventKind, f64)>,

@@ -33,8 +33,10 @@ occur, and Gungraun will exit with error code `3`.
 Limits can be defined on the command-line for the following tools with
 `--callgrind-limits` (`GUNGRAUN_CALLGRIND_LIMITS`), `--cachegrind-limits`
 (`GUNGRAUN_CACHEGRIND_LIMITS`), `--dhat-limits` (`GUNGRAUN_DHAT_LIMITS`) and
-`--perf-limits` (`GUNGRAUN_PERF_LIMITS`). Command-line limits overwrite the
-limits specified in the benchmark file (see below).
+`--perf-limits` (`GUNGRAUN_PERF_LIMITS`). Command-line limits replace only the
+limits specified in the benchmark file (see below). The benchmark's `fail_fast`
+and perf `alpha` settings still apply. If `fail_fast` is enabled on one tool,
+the run stops after a benchmark with a regression in any of its tools.
 
 In order to disambiguate between soft and hard limits, soft limits have to be
 suffixed with a `%`. Hard limits are bare numbers. For example to limit the
@@ -159,9 +161,9 @@ with:
   `task-clock/u=5%` (equivalent: `task-clock:u=5%`).
 - The unit of a metric is shown next to the perf metric in the terminal output.
 
-In contrast to the Valgrind tools, soft limits on perf metrics are only reported
-if the change between the old and the new value is statistically significant at
-the `alpha` level of the [perf](./perf.md) configuration.
+For perf metrics, if both runs have usable statistics, a change must be
+statistically significant at the configured [perf] `alpha` to count as a
+regression under a soft limit. Otherwise, the percentage limit alone decides.
 
 ## Define a Performance Regression Check in a Benchmark
 
@@ -275,3 +277,4 @@ this list.
 [spacetimedb]: https://github.com/clockworklabs/SpacetimeDB
 [github-src-regressions]:
     https://github.com/gungraun/gungraun/blob/main/docs/src/regressions.md
+[perf]: ./perf.md

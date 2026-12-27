@@ -1641,7 +1641,7 @@ pub struct PerfMetric(pub String);
 /// The model for the regression check configuration of perf
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PerfRegressionConfig {
-    /// The statistical significance threshold used for perf soft-limit checks.
+    /// The significance level. Ignored by the regression check, which uses [`PerfSpec::alpha`].
     pub alpha: Option<f64>,
     /// `true` if the benchmarks should fail on the first occurrence of a regression
     pub fail_fast: Option<bool>,
@@ -3601,5 +3601,24 @@ mod tests {
         base.update(&other);
 
         assert_eq!(base, expected);
+    }
+
+    #[test]
+    fn test_when_perf_spec_update_has_only_limits_then_alpha_is_preserved() {
+        let options = ToolSpecOptions::Perf(perf_spec_f().alpha(0.01).fx());
+        let mut upper = tool_spec_f().tool(Tool::Perf).options(options.clone()).fx();
+        let other = tool_spec_f()
+            .tool(Tool::Perf)
+            .options(ToolSpecOptions::Perf(perf_spec_f().fx()))
+            .regression_config(ToolRegressionConfig::Perf(PerfRegressionConfig {
+                soft_limits: vec![("cycles".to_owned(), 5.0)],
+                ..Default::default()
+            }))
+            .fx();
+
+        upper.update(&other);
+
+        assert_eq!(upper.options, options);
+        assert_eq!(upper.regression_config, other.regression_config);
     }
 }

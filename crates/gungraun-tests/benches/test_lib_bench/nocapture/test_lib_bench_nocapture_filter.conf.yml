@@ -1,0 +1,31 @@
+# Test Case: `test_lib_bench_nocapture_filter`
+#
+# Description:
+#   Verifies that event-control messages are filtered based on the tool actually
+#   selected to show benchmark output.
+#
+#   These are regression tests. Library benchmarks used to choose the filter
+#   based on the configured default tool, even if that tool was disabled and
+#   another one ran instead. With Perf configured but Callgrind running, the
+#   benchmark's own `Events enabled` and `Events disabled` lines were lost. With
+#   Callgrind configured but Perf running, Perf's messages were shown.
+#
+# Test Steps:
+#   1. Run with `--nocapture`.
+#
+# Test Inputs:
+#   - Configured Perf default disabled, with Callgrind enabled.
+#   - Configured Callgrind default disabled, with Perf enabled.
+#
+# Expected Outcomes:
+#   - With Callgrind, both event-control messages printed by the benchmark remain.
+#   - With Perf, benchmark output remains but Perf's event-control messages do not.
+#   - On FreeBSD, the Perf-only benchmark is skipped.
+groups:
+  - runs:
+      - args: ["--nocapture"]
+        expected:
+          stdout:
+            default: expected_stdout.filter
+            x86_64-unknown-freebsd: freebsd/expected_stdout.filter
+          no_stderr: true

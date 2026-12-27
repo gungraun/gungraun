@@ -354,6 +354,11 @@ path = "benches/test_lib_bench/nocapture/test_lib_bench_nocapture.rs"
 
 [[bench]]
 harness = false
+name = "test_lib_bench_nocapture_filter"
+path = "benches/test_lib_bench/nocapture/test_lib_bench_nocapture_filter.rs"
+
+[[bench]]
+harness = false
 name = "test_lib_bench_output_format"
 path = "benches/test_lib_bench/output_format/test_lib_bench_output_format.rs"
 

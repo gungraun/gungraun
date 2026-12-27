@@ -39,6 +39,9 @@ and this project adheres to
 
 ### Fixed
 
+- Library benchmarks now filter Perf's `Events enabled` and `Events disabled`
+  messages based on the tool whose output is shown, not the configured default
+  tool.
 - Perf soft limits now use the same `alpha` as the terminal output, even when
   limits are set on the command line or overridden in a benchmark.
 - Benchmarks with `fail_fast(true)` now also stop at the first regression with

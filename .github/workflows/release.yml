@@ -11,8 +11,7 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: ${{ github.ref }}
@@ -22,6 +21,8 @@ jobs:
   release:
     name: Create a draft release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout specific tag
         if: inputs.tag
@@ -89,6 +90,8 @@ jobs:
             needs_ndk: true
 
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout specific tag
         if: inputs.tag
@@ -98,7 +101,9 @@ jobs:
       - name: Checkout default ref
         if: ${{ ! inputs.tag }}
         uses: actions/checkout@v7
-      - uses: taiki-e/install-action@cross
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cross
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: ${{ matrix.toolchain }}
@@ -114,25 +119,12 @@ jobs:
             echo "ARCHIVE_NAME=${archive_name}"
             echo "ARCHIVE_SUM=${archive_sum}"
           } >> "$GITHUB_ENV"
-      - name: Check
-        run: |
-          set -o pipefail
-
-          if gh release view ${{ needs.release.outputs.version }} --json assets | jq -e --arg name "${{ env.ARCHIVE_NAME }}" '.assets[] | select(.name == $name)'; then
-            echo "Check: archive '${{ env.ARCHIVE_NAME }}' already exists for this version '${{ needs.release.outputs.version }}'"
-            echo "CHECK=failure" >> "$GITHUB_ENV"
-          else
-            echo "CHECK=success" >> "$GITHUB_ENV"
-          fi
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Cleanup Cross.toml
-        if: env.CHECK == 'success'
         run: |
           [[ -e Cross.toml ]] && mv Cross.toml Cross.toml.old || true
       # https://developer.android.com/ndk/guides/other_build_systems
       - name: Use NDK and install cargo config
-        if: env.CHECK == 'success' && matrix.needs_ndk
+        if: matrix.needs_ndk
         run: |
           set -x
 
@@ -152,13 +144,10 @@ jobs:
           linker = "$linker"
           EOF
       - name: Update dependencies
-        if: env.CHECK == 'success'
         run: cargo update
       - name: Build gungraun-runner
-        if: env.CHECK == 'success'
         run: ${{ matrix.cargo }} build -p gungraun-runner --release --target ${{ matrix.target }}
       - name: Create archive
-        if: env.CHECK == 'success'
         run: |
           archive_dir="${{ env.ARCHIVE_DIR }}"
           archive_name="${{ env.ARCHIVE_NAME }}"
@@ -171,8 +160,32 @@ jobs:
           ls -laR "$archive_dir"
           tar czf "$archive_name" "$archive_dir"
           sha256sum "$archive_name" > "$archive_sum"
-      - name: Upload archive
-        if: env.CHECK == 'success'
-        run: gh release upload "${{ needs.release.outputs.version }}" "${{ env.ARCHIVE_NAME }}" "${{ env.ARCHIVE_SUM }}"
+      - name: Store archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_DIR }}
+          path: |
+            ${{ env.ARCHIVE_NAME }}
+            ${{ env.ARCHIVE_SUM }}
+          if-no-files-found: error
+          overwrite: true
+
+  upload:
+    name: Upload release artifacts
+    needs: ["release", "build"]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download archives
+        uses: actions/download-artifact@v8
+        with:
+          path: archives
+          pattern: gungraun-runner-*
+          merge-multiple: true
+      - name: Upload archives
+        run: gh release upload "$VERSION" archives/* --clobber
         env:
+          GH_REPO: ${{ github.repository }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.release.outputs.version }}

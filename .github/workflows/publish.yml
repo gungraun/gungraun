@@ -1,17 +1,126 @@
-name: Deploy gungraun and gungraun-runner
+name: Publish to crates.io
+
+# The crates.io trusted publisher configuration of each crate refers to the name
+# of this file and to the `crates-io` environment.
 on:
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
+      - "gungraun-common-v*"
+      - "gungraun-macros-v*"
+      - "gungraun-summary-v*"
+      - "valgrind-requests-v*"
+
+permissions: {}
+
+# If a tag is moved to another commit, cancel the run of the old commit which
+# might still be waiting for approval.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  publish:
-    name: Publish to crates.io
+  # Build scripts and proc macros of all dependencies run in this job, so it
+  # must not have access to the `crates-io` environment or an id token.
+  verify:
+    name: Verify the packages
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      packages: ${{ steps.packages.outputs.packages }}
+      version: ${{ steps.packages.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Publish gungraun-runner
-        run: cargo publish -p gungraun-runner --token ${{ secrets.CRATES_GITHUB_TOKEN }}
-      - name: Publish gungraun
-        run: cargo publish -p gungraun --token ${{ secrets.CRATES_GITHUB_TOKEN }}
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install rust
+        run: rustup update stable --no-self-update
+      - name: Check that the tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The commit '$GITHUB_SHA' of tag '$GITHUB_REF_NAME' is not on main"
+            exit 1
+          fi
+      - name: Get the packages and version from the tag
+        id: packages
+        run: |
+          case "$GITHUB_REF_NAME" in
+            v[0-9]*)
+              packages="gungraun-runner gungraun"
+              version="${GITHUB_REF_NAME#v}"
+              ;;
+            *)
+              packages="${GITHUB_REF_NAME%%-v[0-9]*}"
+              version="${GITHUB_REF_NAME#"$packages"-v}"
+              ;;
+          esac
+
+          metadata="$(cargo metadata --no-deps --locked --format-version 1)"
+          for package in $packages; do
+            actual="$(jq -r --arg name "$package" '.packages[] | select(.name == $name) | .version' <<<"$metadata")"
+            if [[ "$actual" != "$version" ]]; then
+              echo "::error::Tag '$GITHUB_REF_NAME' does not match the version '$actual' of $package"
+              exit 1
+            fi
+          done
+
+          {
+            echo "packages=$packages"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+      - name: Build the packages without uploading them
+        run: |
+          read -ra packages <<<"$PACKAGES"
+          cargo publish --dry-run --locked "${packages[@]/#/--package=}"
+        env:
+          PACKAGES: ${{ steps.packages.outputs.packages }}
+
+  publish:
+    name: Upload to crates.io
+    needs: [verify]
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install rust
+        run: rustup update stable --no-self-update
+      # `cargo publish` fails if any of the versions already exists. Skipping
+      # them makes it possible to re-run this job after a partial upload.
+      - name: Select the packages which are not published yet
+        id: select
+        run: |
+          missing=()
+          for package in $PACKAGES; do
+            index="$(curl -fsS --retry 3 "https://index.crates.io/${package:0:2}/${package:2:2}/$package")"
+            published="$(jq -s --arg version "$VERSION" 'any(.[]; .vers == $version)' <<<"$index")"
+            if [[ "$published" == "true" ]]; then
+              echo "::notice::Skipping $package $VERSION: already published"
+            else
+              missing+=("$package")
+            fi
+          done
+          echo "packages=${missing[*]}" >> "$GITHUB_OUTPUT"
+        env:
+          PACKAGES: ${{ needs.verify.outputs.packages }}
+          VERSION: ${{ needs.verify.outputs.version }}
+      - name: Get a short-lived crates.io token
+        id: auth
+        if: steps.select.outputs.packages != ''
+        uses: rust-lang/crates-io-auth-action@v1.0.6
+      # The `verify` job already built the packages. Without `--no-verify` the
+      # code of all dependencies would have access to the token.
+      - name: Publish
+        if: steps.select.outputs.packages != ''
+        run: |
+          read -ra packages <<<"$PACKAGES"
+          cargo publish --no-verify --locked "${packages[@]/#/--package=}"
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          PACKAGES: ${{ steps.select.outputs.packages }}

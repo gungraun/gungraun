@@ -1264,15 +1264,15 @@ pub struct CommandLineArgs {
     /// occurred.
     ///
     /// Performance regressions are defined by limits set via `--callgrind-limits`,
-    /// `--cachegrind-limits`, `--dhat-limits`, and similar options. Without this option, Gungraun
-    /// completes all benchmarks and reports all regressions in a summary at the end.
+    /// `--cachegrind-limits`, `--dhat-limits`, and similar options. Without this option, the
+    /// `fail_fast` settings of the benchmarks apply.
     ///
     /// See also: `--callgrind-limits`, `--cachegrind-limits`, `--dhat-limits` for defining
     /// regression limits.
     ///
     /// Examples:
-    ///   * `--regression-fail-fast` (fail on first regression)
-    ///   * `--regression-fail-fast=false` (continue running, report at end - default)
+    ///   * `--regression-fail-fast` (enable fail-fast for all benchmarks)
+    ///   * `--regression-fail-fast=false` (disable fail-fast for all benchmarks)
     #[arg(
         default_missing_value = "true",
         display_order = 600,

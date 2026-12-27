@@ -1,0 +1,12 @@
+data:
+  - group: my_group
+    function: default_tool
+    id: dhat
+    expected:
+      files:
+        - summary.json
+      globs:
+        - pattern: callgrind.*.out
+          count: 1
+        - pattern: callgrind.*.log
+          count: 1

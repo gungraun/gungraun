@@ -46,6 +46,18 @@ and this project adheres to
   limits are set on the command line or overridden in a benchmark.
 - Benchmarks with `fail_fast(true)` now also stop at the first regression with
   command-line limits. Use `--regression-fail-fast=false` to turn this off.
+- Tools named more than once, including the default tool named again in
+  `--tools`, now run only once and with the settings of the benchmark.
+  Previously, the tool ran twice, the second time without these settings, and
+  the metrics of both runs were added up. With perf, the runner could panic.
+  Baselines saved with a repeated tool may be wrong and should be saved again.
+
+### Changed
+
+- Tools named in `--tools` (`GUNGRAUN_TOOLS`) or `--default-tool`
+  (`GUNGRAUN_DEFAULT_TOOL`) now run even if the benchmark disables them with
+  `enable(false)`. They keep their other benchmark settings. Tools which are not
+  supported on the target still don't run.
 
 ## [0.20.2] - 2026-12-22
 

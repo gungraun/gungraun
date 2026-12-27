@@ -163,6 +163,7 @@ pub fn header_f(
 pub fn metadata_f(
     #[builder(default = vec![], with = FromIterator::from_iter)] raw_command_line_args: Vec<&str>,
     target: Option<&str>,
+    supported_tools: Option<SupportedTools>,
 ) -> Metadata {
     // Cargo sets `--bench` for `cargo bench`; its absence selects test mode. Keep fixtures in
     // benchmark mode by default. Pass `--test=true` in `raw_command_line_args` to select test mode.
@@ -170,10 +171,7 @@ pub fn metadata_f(
         .chain(raw_command_line_args.into_iter().map(ToOwned::to_owned))
         .collect::<Vec<String>>();
     let target = target.unwrap_or("x86_64-unknown-linux-gnu");
-    let supported_tools = SupportedTools {
-        perf: true,
-        valgrind: true,
-    };
+    let supported_tools = supported_tools.unwrap_or_else(|| supported_tools_f().fx());
 
     Metadata::new(&args, target, supported_tools).expect("metadata should be valid")
 }
@@ -292,6 +290,14 @@ pub fn statistical_metric_perf_f(
         PerfStats::new(event_runtime, pcnt_running, rse, n, mean),
         unit,
     )
+}
+
+#[builder(finish_fn = "fx")]
+pub fn supported_tools_f(perf: Option<bool>, valgrind: Option<bool>) -> SupportedTools {
+    SupportedTools {
+        perf: perf.unwrap_or(true),
+        valgrind: valgrind.unwrap_or(true),
+    }
 }
 
 #[builder(finish_fn = "fx")]

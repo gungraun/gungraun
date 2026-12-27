@@ -780,8 +780,8 @@ impl Callgrind {
     ///
     /// This is mostly useful to disable a tool which has been enabled in a
     /// [`crate::LibraryBenchmarkConfig`] (or [`crate::BinaryBenchmarkConfig`]) at a higher level.
-    /// This also disables the tool when it is the configured default. In that case, the first
-    /// remaining retained tool becomes the effective default.
+    /// If you disable the configured default and do not name it on the command line, the first
+    /// remaining tool becomes the default.
     ///
     /// ```rust
     /// use gungraun::Callgrind;

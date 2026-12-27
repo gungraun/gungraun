@@ -53,6 +53,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow, bail};
+use log::debug;
 
 use super::args::{ToolArgsLike, ValgrindArgs};
 use super::parser::parser_factory;
@@ -802,9 +803,14 @@ impl ToolConfigs {
     /// `BinaryBenchmarkConfig`
     ///
     /// Tool specifications are retained only when their tool is supported on the benchmark target
-    /// and they have not been disabled with [`ToolSpec::enable`]. If the configured default is not
-    /// retained, the first remaining configuration becomes the effective default. The returned
-    /// collection is empty when no configured tool is retained.
+    /// and they have not been disabled with [`ToolSpec::enable`]. Naming a tool in `--tools` or
+    /// `--default-tool` overrides [`ToolSpec::enable`] and keeps the other settings of the
+    /// specification. If the configured default is not retained, the first remaining configuration
+    /// becomes the effective default. The returned collection is empty when no configured tool is
+    /// retained.
+    ///
+    /// Each tool is selected once. The `default_tool` counts as the first mention and later
+    /// mentions in `--tools` are ignored.
     ///
     /// # Errors
     ///
@@ -821,10 +827,15 @@ impl ToolConfigs {
         default_args: &HashMap<Tool, RawToolArgs>,
         perf_mode_override: Option<PerfRunMode>,
     ) -> Result<Self> {
+        // Tools named on the command line or in env args run even if the benchmark disables them.
+        let is_enabled = |spec: &ToolSpec| {
+            meta.args.default_tool == Some(spec.tool)
+                || meta.args.tools.contains(&spec.tool)
+                || spec.enable.unwrap_or(DEFAULT_TOOL_ENABLED)
+        };
+
         let extracted_tool = tool_specs.consume(default_tool);
-        let default_tool_is_enabled = extracted_tool
-            .as_ref()
-            .is_none_or(|t| t.enable.unwrap_or(DEFAULT_TOOL_ENABLED));
+        let default_tool_is_enabled = extracted_tool.as_ref().is_none_or(is_enabled);
 
         // Test mode does not launch tools, so target support does not filter configurations.
         let is_test_mode = meta.is_test_mode();
@@ -853,12 +864,23 @@ impl ToolConfigs {
 
         // The tool selection from the command line or env args overwrites the tool selection from
         // the benchmark file. However, any tool configurations from the benchmark files are
-        // preserved.
+        // preserved. The default tool is already selected above, so it counts as the first mention.
         let meta_tool_specs = if meta.args.tools.is_empty() {
             tool_specs.0
         } else {
             let mut meta_tool_specs = Vec::with_capacity(meta.args.tools.len());
+            let mut seen = HashSet::from([default_tool]);
             for tool in &meta.args.tools {
+                if !seen.insert(*tool) {
+                    let reason = if *tool == default_tool {
+                        "it is the default tool"
+                    } else {
+                        "named more than once"
+                    };
+                    debug!("Ignoring '{}' in --tools: {reason}", tool.id());
+                    continue;
+                }
+
                 if let Some(tool_spec) = tool_specs.consume(*tool) {
                     meta_tool_specs.push(tool_spec);
                 } else {
@@ -874,8 +896,7 @@ impl ToolConfigs {
         let iter = meta_tool_specs
             .into_iter()
             .filter(|t| {
-                (is_test_mode || t.tool.is_supported(meta.supported_tools))
-                    && t.enable.unwrap_or(DEFAULT_TOOL_ENABLED)
+                (is_test_mode || t.tool.is_supported(meta.supported_tools)) && is_enabled(t)
             })
             .map(|tool_spec| {
                 output_format.update(Some(&tool_spec));
@@ -1435,6 +1456,22 @@ mod tests {
         use super::*;
         use crate::api::{CallgrindRegressionConfig, ToolRegressionConfig};
 
+        #[track_caller]
+        pub fn assert_tool_selection(configs: &ToolConfigs, expected: &[Tool]) {
+            assert_eq!(
+                configs.0.iter().map(ToolConfig::tool).collect::<Vec<_>>(),
+                expected
+            );
+            assert_eq!(configs.default_tool(), expected.first().copied());
+            assert!(
+                configs
+                    .0
+                    .iter()
+                    .enumerate()
+                    .all(|(index, config)| config.is_default == (index == 0))
+            );
+        }
+
         /// Invalid callgrind [`ToolSpec`]
         ///
         /// [`Ir`] is an integer metric, so its hard limit must be a [`Limit::Int`] but it is a
@@ -1461,8 +1498,8 @@ mod tests {
     use crate::fixtures::api::dhat_spec_f;
     use crate::fixtures::perf::{perf_config_f, perf_spec_f};
     use crate::fixtures::{
-        metadata_f, module_path_f, tool_config_builder_f, tool_config_f, tool_configs_f,
-        tool_output_path_f, tool_spec_f,
+        metadata_f, module_path_f, supported_tools_f, tool_config_builder_f, tool_config_f,
+        tool_configs_f, tool_output_path_f, tool_spec_f,
     };
 
     #[test]
@@ -2197,6 +2234,147 @@ mod tests {
         assert_eq!(actual_fail_fast, expected_fail_fast, "{tool} fail_fast");
     }
 
+    #[rstest]
+    #[case::only_default("--tools=callgrind", &[Tool::Callgrind])]
+    #[case::repeated_default(
+        "--tools=callgrind,dhat,memcheck,callgrind",
+        &[Tool::Callgrind, Tool::DHAT, Tool::Memcheck]
+    )]
+    #[case::default_listed_second("--tools=dhat,callgrind", &[Tool::Callgrind, Tool::DHAT])]
+    fn test_when_cli_lists_callgrind_default_then_it_runs_once_and_first(
+        #[case] args: &str,
+        #[case] expected: &[Tool],
+    ) {
+        let meta = metadata_f().raw_command_line_args([args]).fx();
+        let tool_specs = ToolSpecs(vec![
+            tool_spec_f()
+                .tool(Tool::DHAT)
+                .options(ToolSpecOptions::Dhat(dhat_spec_f().fx()))
+                .fx(),
+        ]);
+
+        let tool_configs = ToolConfigs::new(
+            &mut OutputFormat::default(),
+            tool_specs,
+            &module_path_f().fx(),
+            None,
+            &meta,
+            Tool::Callgrind,
+            &EntryPoint::None,
+            &RawToolArgs::default(),
+            &HashMap::default(),
+            None,
+        )
+        .unwrap();
+
+        helpers::assert_tool_selection(&tool_configs, expected);
+    }
+
+    #[rstest]
+    #[case::alpha(perf_spec_f().alpha(0.01).fx(), 0.01, DEFAULT_PERF_MIN_PCNT_RUNNING)]
+    #[case::min_pcnt_running(
+        perf_spec_f().min_pcnt_running(87.0).fx(),
+        DEFAULT_PERF_ALPHA,
+        87.0
+    )]
+    fn test_when_cli_lists_perf_default_then_it_runs_once_with_its_setting(
+        #[case] perf_spec: crate::api::PerfSpec,
+        #[case] alpha: f64,
+        #[case] min_pcnt_running: f64,
+    ) {
+        let meta = metadata_f().raw_command_line_args(["--tools=perf"]).fx();
+        let spec = tool_spec_f()
+            .tool(Tool::Perf)
+            .options(ToolSpecOptions::Perf(perf_spec))
+            .fx();
+        let tool_specs = ToolSpecs(vec![spec]);
+
+        let tool_configs = ToolConfigs::new(
+            &mut OutputFormat::default(),
+            tool_specs,
+            &module_path_f().fx(),
+            None,
+            &meta,
+            Tool::Perf,
+            &EntryPoint::None,
+            &RawToolArgs::default(),
+            &HashMap::default(),
+            None,
+        )
+        .unwrap();
+
+        helpers::assert_tool_selection(&tool_configs, &[Tool::Perf]);
+        let output = tool_configs.perf_output_config().unwrap();
+        assert_eq!(output.alpha, alpha);
+        assert_eq!(output.min_pcnt_running, min_pcnt_running);
+    }
+
+    #[test]
+    fn test_when_cli_lists_recording_perf_default_then_each_event_set_runs_once() {
+        let meta = metadata_f().raw_command_line_args(["--tools=perf"]).fx();
+        let spec = tool_spec_f()
+            .tool(Tool::Perf)
+            .options(ToolSpecOptions::Perf(
+                perf_spec_f()
+                    .events(vec!["cycles", "instructions"])
+                    .record(true)
+                    .fx(),
+            ))
+            .fx();
+        let tool_specs = ToolSpecs(vec![spec]);
+
+        let tool_configs = ToolConfigs::new(
+            &mut OutputFormat::default(),
+            tool_specs,
+            &module_path_f().fx(),
+            None,
+            &meta,
+            Tool::Perf,
+            &EntryPoint::None,
+            &RawToolArgs::default(),
+            &HashMap::default(),
+            None,
+        )
+        .unwrap();
+
+        helpers::assert_tool_selection(&tool_configs, &[Tool::Perf; 4]);
+        assert_eq!(
+            tool_configs
+                .0
+                .iter()
+                .map(|config| (config.part, config.is_perf_record()))
+                .collect::<Vec<_>>(),
+            [
+                (Some(1), false),
+                (Some(1), true),
+                (Some(2), false),
+                (Some(2), true)
+            ]
+        );
+    }
+
+    #[test]
+    fn test_when_cli_omits_disabled_default_then_dhat_becomes_default() {
+        let meta = metadata_f().raw_command_line_args(["--tools=dhat"]).fx();
+        let tool_specs = ToolSpecs(vec![tool_spec_f().tool(Tool::Callgrind).enable(false).fx()]);
+
+        let tool_configs = ToolConfigs::new(
+            &mut OutputFormat::default(),
+            tool_specs,
+            &module_path_f().fx(),
+            None,
+            &meta,
+            Tool::Callgrind,
+            &EntryPoint::None,
+            &RawToolArgs::default(),
+            &HashMap::default(),
+            None,
+        )
+        .unwrap();
+
+        helpers::assert_tool_selection(&tool_configs, &[Tool::DHAT]);
+    }
+
     #[test]
     fn test_when_cli_perf_limits_and_no_spec_then_regression_uses_defaults() {
         let configs = tool_config_builder_f()
@@ -2257,6 +2435,108 @@ mod tests {
             assert_eq!(regression.hard_limits, []);
             assert_eq!(regression.alpha, options.alpha);
         }
+    }
+
+    #[rstest]
+    #[case::listed("--tools=dhat", Tool::Callgrind, &[Tool::Callgrind, Tool::DHAT])]
+    #[case::listed_twice("--tools=dhat,dhat", Tool::Callgrind, &[Tool::Callgrind, Tool::DHAT])]
+    #[case::explicit_default("--default-tool=dhat", Tool::DHAT, &[Tool::DHAT])]
+    fn test_when_cli_requests_disabled_tool_then_it_runs_once_with_its_setting(
+        #[case] args: &str,
+        #[case] default_tool: Tool,
+        #[case] expected: &[Tool],
+    ) {
+        let meta = metadata_f().raw_command_line_args([args]).fx();
+        let spec = tool_spec_f()
+            .tool(Tool::DHAT)
+            .enable(false)
+            .options(ToolSpecOptions::Dhat(
+                dhat_spec_f().frames(vec!["custom_frame"]).fx(),
+            ))
+            .fx();
+        let tool_specs = ToolSpecs(vec![spec]);
+
+        let tool_configs = ToolConfigs::new(
+            &mut OutputFormat::default(),
+            tool_specs,
+            &module_path_f().fx(),
+            None,
+            &meta,
+            default_tool,
+            &EntryPoint::None,
+            &RawToolArgs::default(),
+            &HashMap::default(),
+            None,
+        )
+        .unwrap();
+
+        helpers::assert_tool_selection(&tool_configs, expected);
+        assert_eq!(
+            tool_configs.0.last().unwrap().options,
+            ToolConfigOptions::DHAT(DhatConfig {
+                frames: vec!["custom_frame".into()],
+            })
+        );
+    }
+
+    #[rstest]
+    #[case::listed_twice("--tools=perf,perf", Tool::Callgrind, true, &[Tool::Callgrind, Tool::Perf])]
+    #[case::disabled_default("--tools=callgrind,perf", Tool::Perf, false, &[Tool::Perf, Tool::Callgrind])]
+    fn test_when_cli_requests_perf_then_it_runs_once_with_its_alpha(
+        #[case] args: &str,
+        #[case] default_tool: Tool,
+        #[case] enabled: bool,
+        #[case] expected: &[Tool],
+    ) {
+        let meta = metadata_f().raw_command_line_args([args]).fx();
+        let spec = tool_spec_f()
+            .tool(Tool::Perf)
+            .enable(enabled)
+            .options(ToolSpecOptions::Perf(perf_spec_f().alpha(0.01).fx()))
+            .fx();
+        let tool_specs = ToolSpecs(vec![spec]);
+
+        let tool_configs = ToolConfigs::new(
+            &mut OutputFormat::default(),
+            tool_specs,
+            &module_path_f().fx(),
+            None,
+            &meta,
+            default_tool,
+            &EntryPoint::None,
+            &RawToolArgs::default(),
+            &HashMap::default(),
+            None,
+        )
+        .unwrap();
+
+        helpers::assert_tool_selection(&tool_configs, expected);
+        assert_eq!(tool_configs.perf_output_config().unwrap().alpha, 0.01);
+    }
+
+    #[test]
+    fn test_when_cli_requests_unsupported_perf_default_then_callgrind_becomes_default() {
+        let meta = metadata_f()
+            .raw_command_line_args(["--tools=perf,callgrind"])
+            .supported_tools(supported_tools_f().perf(false).fx())
+            .fx();
+        let tool_specs = ToolSpecs(vec![tool_spec_f().tool(Tool::Perf).enable(false).fx()]);
+
+        let tool_configs = ToolConfigs::new(
+            &mut OutputFormat::default(),
+            tool_specs,
+            &module_path_f().fx(),
+            None,
+            &meta,
+            Tool::Perf,
+            &EntryPoint::None,
+            &RawToolArgs::default(),
+            &HashMap::default(),
+            None,
+        )
+        .unwrap();
+
+        helpers::assert_tool_selection(&tool_configs, &[Tool::Callgrind]);
     }
 
     #[test]

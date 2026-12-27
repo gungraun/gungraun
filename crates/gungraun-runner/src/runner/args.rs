@@ -505,6 +505,7 @@ pub struct CommandLineArgs {
     ///   * perf
     ///
     /// The selected tool must be supported on the benchmark target.
+    /// This option overrides `enable(false)` and keeps the tool's other benchmark settings.
     ///
     /// This argument matches the tool case-insensitive. Note that using Cachegrind with this
     /// option to benchmark library functions needs adjustments to the benchmarking functions with
@@ -1601,9 +1602,11 @@ pub struct CommandLineArgs {
     #[rustfmt::skip]
     /// A comma separated list of tools to run additionally to Callgrind or another default tool
     ///
-    /// The tools specified here take precedence over the tools in the benchmarks. The supported
-    /// tools which are allowed here are the same as the ones listed in the documentation of
-    /// --default-tool.
+    /// This list replaces the benchmark's additional tools. Naming a tool here overrides
+    /// `enable(false)` and keeps its other benchmark settings. Each tool runs once: the default
+    /// counts as the first mention, and later mentions do not change the order.
+    ///
+    /// The supported tools are the same as for --default-tool.
     ///
     /// Target-unsupported tools are omitted from a benchmark's resolved tool configurations. For
     /// example if `perf` is not available on the target then `perf` benchmarks are ignored. All

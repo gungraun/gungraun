@@ -16,22 +16,30 @@ each tool and their command line arguments.
 
 ## Selecting Tools
 
-It's possible to change the default tool `Callgrind` to any supported tool with
-the [command-line argument](./cli_and_env/basics.md) `--default-tool=<tool>` or
-environment variable `GUNGRAUN_DEFAULT_TOOL=<tool>`. `<tool>` may be one of
-`callgrind`, `cachegrind`, `dhat`, `massif`, `memcheck`, `helgrind`, `drd`,
-`exp-bbv`, `perf`.
+To change the default tool from `Callgrind`, use the [command-line
+option][command-line] `--default-tool=<tool>` or the environment variable
+`GUNGRAUN_DEFAULT_TOOL=<tool>`. `<tool>` may be one of `callgrind`,
+`cachegrind`, `dhat`, `massif`, `memcheck`, `helgrind`, `drd`, `exp-bbv`,
+`perf`.
 
-Running tools in addition to the default tool can be achieved with
-`--tools=<tools>` or `GUNGRAUN_TOOLS=<tools>` where `<tools>` is a `,`-separated
-list of one or more of the `<tool>` values above.
+To run additional tools, use `--tools=<tools>` or `GUNGRAUN_TOOLS=<tools>`,
+where `<tools>` is a comma-separated list of one or more of the `<tool>` values
+above. A non-empty list replaces the benchmark's additional tools, even if
+Gungraun ignores every entry as a repeat.
 
-Gungraun resolves tool selection separately for each benchmark. A configured
-tool is retained only if it is supported on the benchmark's compilation target
-and has not been disabled with `enable(false)`. If the configured default is not
-retained, the first remaining tool becomes the effective default. When the
-target supports at least one tool family but none of a benchmark's configured
-tools are retained, that benchmark is skipped.
+Gungraun resolves tool selection separately for each benchmark. Each tool runs
+once. The default counts as the first mention. Gungraun ignores later mentions
+without changing the order.
+
+Naming a tool with either option or its environment variable overrides
+`enable(false)` and keeps the tool's other benchmark settings. The tool must
+still be supported on the benchmark's compilation target.
+
+If you name a disabled default tool in `--tools` or `GUNGRAUN_TOOLS`, it runs
+first and stays the default. If you don't name it, it stays off. If the default
+tool doesn't run, the first remaining tool becomes the default. When the target
+supports at least one tool family but no tools remain, Gungraun skips the
+benchmark.
 
 Target support does not guarantee runtime availability. A retained tool must
 still be installed and executable, and `perf` may additionally require suitable
@@ -85,6 +93,7 @@ Memcheck::with_args(["--error-exitcode=0"]);
 
 which would restore the default of `0` from Valgrind.
 
+[command-line]: ./cli_and_env/basics.md
 [valgrind-exit-codes]:
     https://valgrind.org/docs/manual/manual-core.html#manual-core.erropts
 [valgrind-manual]: https://valgrind.org/docs/manual/manual.html

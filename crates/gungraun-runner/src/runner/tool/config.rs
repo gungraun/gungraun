@@ -1542,6 +1542,7 @@ mod tests {
     };
 
     #[test]
+    #[serial_test::parallel]
     fn test_absent_cli_perf_sampling_preserves_spec_sample_duration() {
         let spec = tool_spec_f()
             .tool(Tool::Perf)
@@ -1563,6 +1564,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_build_malformed_tool_args_returns_error() {
         let builder = tool_config_builder_f()
             .tool(Tool::Callgrind)
@@ -1573,6 +1575,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_build_multi_event_perf_order_is_stat_then_record() {
         let builder = tool_config_builder_f()
             .tool(Tool::Perf)
@@ -1617,6 +1620,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_build_non_perf_tool_has_no_record() {
         let builder = tool_config_builder_f().tool(Tool::Callgrind).fx();
 
@@ -1768,6 +1772,7 @@ mod tests {
     #[case::no_part(None)]
     #[case::part_one(Some(1))]
     #[case::part_two(Some(2))]
+    #[serial_test::parallel]
     fn test_build_tool_configs(#[case] part: Option<usize>) {
         let builder = tool_config_builder_f().tool(Tool::Perf).fx();
 
@@ -1787,6 +1792,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_cli_perf_sampling_enables_default_duration() {
         let builder = tool_config_builder_f()
             .tool(Tool::Perf)
@@ -1803,6 +1809,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_cli_perf_sampling_no_overrides_spec_sample_duration() {
         let spec = tool_spec_f()
             .tool(Tool::Perf)
@@ -1825,6 +1832,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_cli_perf_sampling_zero_duration_returns_error() {
         let result = ToolConfigBuilder::new(
             Tool::Perf,
@@ -1846,6 +1854,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_mode_keeps_a_single_config_without_an_analyzer() {
         let tool_specs = ToolSpecs(vec![
             tool_spec_f().tool(Tool::Memcheck).fx(),
@@ -2182,6 +2191,7 @@ mod tests {
     #[case::cachegrind(Tool::Cachegrind, "--cachegrind-limits=ir=5%")]
     #[case::dhat(Tool::DHAT, "--dhat-limits=totalbytes=5%")]
     #[case::perf(Tool::Perf, "--perf-limits=cycles=5%")]
+    #[serial_test::parallel]
     fn test_when_cli_limits_replace_spec_limits_then_fail_fast_follows_precedence(
         #[case] tool: Tool,
         #[case] limits: &str,
@@ -2280,6 +2290,7 @@ mod tests {
         &[Tool::Callgrind, Tool::DHAT, Tool::Memcheck]
     )]
     #[case::default_listed_second("--tools=dhat,callgrind", &[Tool::Callgrind, Tool::DHAT])]
+    #[serial_test::parallel]
     fn test_when_cli_lists_callgrind_default_then_it_runs_once_and_first(
         #[case] args: &str,
         #[case] expected: &[Tool],
@@ -2316,6 +2327,7 @@ mod tests {
         DEFAULT_PERF_ALPHA,
         87.0
     )]
+    #[serial_test::parallel]
     fn test_when_cli_lists_perf_default_then_it_runs_once_with_its_setting(
         #[case] perf_spec: crate::api::PerfSpec,
         #[case] alpha: f64,
@@ -2349,6 +2361,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_cli_lists_recording_perf_default_then_each_event_set_runs_once() {
         let meta = metadata_f().raw_command_line_args(["--tools=perf"]).fx();
         let spec = tool_spec_f()
@@ -2393,6 +2406,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_cli_omits_disabled_default_then_dhat_becomes_default() {
         let meta = metadata_f().raw_command_line_args(["--tools=dhat"]).fx();
         let tool_specs = ToolSpecs(vec![tool_spec_f().tool(Tool::Callgrind).enable(false).fx()]);
@@ -2415,6 +2429,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_cli_overrides_default_perf_alpha_then_options_use_it_without_regression() {
         let builder = tool_config_builder_f()
             .tool(Tool::Perf)
@@ -2434,6 +2449,7 @@ mod tests {
     #[rstest]
     #[case::valid(0.1)]
     #[case::invalid(2.0)]
+    #[serial_test::parallel]
     fn test_when_cli_overrides_event_set_alpha_then_every_event_set_uses_it(#[case] alpha: f64) {
         let builder = tool_config_builder_f()
             .tool(Tool::Perf)
@@ -2465,6 +2481,7 @@ mod tests {
     #[rstest]
     #[case::without_limits(vec![])]
     #[case::with_soft_limit(vec![("cycles".to_owned(), 5.0)])]
+    #[serial_test::parallel]
     fn test_when_cli_overrides_invalid_public_perf_alpha_then_both_copies_are_valid(
         #[case] soft_limits: Vec<(String, f64)>,
     ) {
@@ -2500,6 +2517,7 @@ mod tests {
     #[rstest]
     #[case::spec(vec!["--perf-alpha=0.01"], 5.0, 1000)]
     #[case::cli(vec!["--perf-alpha=0.01", "--perf-limits=cycles=10%|2000"], 10.0, 2000)]
+    #[serial_test::parallel]
     fn test_when_cli_overrides_perf_alpha_with_limits_then_limits_follow_precedence(
         #[case] args: Vec<&str>,
         #[case] soft_limit: f64,
@@ -2539,6 +2557,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_cli_passes_perf_alpha_with_only_callgrind_then_callgrind_is_unchanged() {
         let configs = tool_configs_f()
             .default_tool(Tool::Callgrind)
@@ -2556,6 +2575,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_cli_perf_limits_and_no_spec_then_regression_uses_defaults() {
         let builder = tool_config_builder_f()
             .tool(Tool::Perf)
@@ -2569,6 +2589,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_cli_perf_limits_replace_spec_limits_then_each_event_set_uses_spec_alpha() {
         let spec = tool_spec_f()
             .tool(Tool::Perf)
@@ -2616,6 +2637,7 @@ mod tests {
     #[case::listed("--tools=dhat", Tool::Callgrind, &[Tool::Callgrind, Tool::DHAT])]
     #[case::listed_twice("--tools=dhat,dhat", Tool::Callgrind, &[Tool::Callgrind, Tool::DHAT])]
     #[case::explicit_default("--default-tool=dhat", Tool::DHAT, &[Tool::DHAT])]
+    #[serial_test::parallel]
     fn test_when_cli_requests_disabled_tool_then_it_runs_once_with_its_setting(
         #[case] args: &str,
         #[case] default_tool: Tool,
@@ -2657,6 +2679,7 @@ mod tests {
     #[rstest]
     #[case::listed_twice("--tools=perf,perf", Tool::Callgrind, true, &[Tool::Callgrind, Tool::Perf])]
     #[case::disabled_default("--tools=callgrind,perf", Tool::Perf, false, &[Tool::Perf, Tool::Callgrind])]
+    #[serial_test::parallel]
     fn test_when_cli_requests_perf_then_it_runs_once_with_its_alpha(
         #[case] args: &str,
         #[case] default_tool: Tool,
@@ -2690,6 +2713,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_cli_requests_unsupported_perf_default_then_callgrind_becomes_default() {
         let meta = metadata_f()
             .raw_command_line_args(["--tools=perf,callgrind"])
@@ -2715,6 +2739,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_invalid_spec_limits_are_not_overridden_then_builder_rejects_them() {
         let error = ToolConfigBuilder::new(
             Tool::Callgrind,
@@ -2734,6 +2759,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_invalid_spec_limits_are_overridden_then_fail_fast_is_preserved() {
         let builder = tool_config_builder_f()
             .tool(Tool::Callgrind)
@@ -2752,6 +2778,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_perf_regression_config_has_no_alpha_then_regression_uses_alpha_of_options() {
         let spec = tool_spec_f()
             .tool(Tool::Perf)

@@ -2377,6 +2377,35 @@ mod tests {
     use crate::api::{PerfRunMode, RawToolArgs};
     use crate::units::Unit;
 
+    /// Sets an environment variable and removes it on drop, even if the test panics.
+    struct EnvVarGuard(&'static str);
+
+    impl EnvVarGuard {
+        /// Sets the environment variable `name` to `value` until the guard is dropped.
+        ///
+        /// # Safety
+        ///
+        /// The calling test must be annotated with `#[serial_test::serial]` and hold the guard only
+        /// while it runs. During that time, no other thread may access the environment other than
+        /// through [`std::env`].
+        unsafe fn set(name: &'static str, value: &str) -> Self {
+            // SAFETY: The caller upholds this function's contract.
+            unsafe {
+                std::env::set_var(name, value);
+            }
+            Self(name)
+        }
+    }
+
+    impl Drop for EnvVarGuard {
+        fn drop(&mut self) {
+            // SAFETY: The caller of `set` guaranteed the contract for the guard's whole lifetime.
+            unsafe {
+                std::env::remove_var(self.0);
+            }
+        }
+    }
+
     #[rstest]
     #[case::single_key_value("--some=yes", &["--some=yes"])]
     #[case::two_key_value("--some=yes --other=no", &["--some=yes", "--other=no"])]
@@ -2392,31 +2421,37 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_arg_cachegrind_metrics_when_empty_then_error() {
         CommandLineArgs::try_parse_from(["--cachegrind-metrics"]).unwrap_err();
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_arg_callgrind_metrics_when_empty_then_error() {
         CommandLineArgs::try_parse_from(["--callgrind-metrics"]).unwrap_err();
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_arg_dhat_metrics_when_empty_then_error() {
         CommandLineArgs::try_parse_from(["--dhat-metrics"]).unwrap_err();
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_arg_drd_metrics_when_empty_then_error() {
         CommandLineArgs::try_parse_from(["--drd-metrics"]).unwrap_err();
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_arg_helgrind_metrics_when_empty_then_error() {
         CommandLineArgs::try_parse_from(["--helgrind-metrics"]).unwrap_err();
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_arg_memcheck_metrics_when_empty_then_error() {
         CommandLineArgs::try_parse_from(["--memcheck-metrics"]).unwrap_err();
     }
@@ -2518,10 +2553,8 @@ mod tests {
     #[serial_test::serial]
     fn test_callgrind_args_env() {
         let test_arg = "--just-testing=yes";
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_CALLGRIND_ARGS", test_arg);
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_CALLGRIND_ARGS", test_arg) };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(
             result.callgrind_args,
@@ -2537,6 +2570,7 @@ mod tests {
     #[case::with_equals("--callgrind-args=--foo=bar", &["--foo=bar"])]
     #[case::two_flags("--callgrind-args='--foo=bar --bar=baz'", &["--foo=bar", "--bar=baz"])]
     #[case::two_without_flags("--callgrind-args='foo=bar bar=baz'", &["--foo=bar", "--bar=baz"])]
+    #[serial_test::parallel]
     fn test_callgrind_args_not_env(#[case] input: &str, #[case] expected: &[&str]) {
         let result = CommandLineArgs::try_parse_from([input]).unwrap();
         assert_eq!(
@@ -2552,10 +2586,8 @@ mod tests {
     fn test_callgrind_args_cli_takes_precedence_over_env() {
         let test_arg_yes = "--just-testing=yes";
         let test_arg_no = "--just-testing=no";
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_CALLGRIND_ARGS", test_arg_yes);
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_CALLGRIND_ARGS", test_arg_yes) };
         let result = CommandLineArgs::parse_from([format!("--callgrind-args={test_arg_no}")]);
         assert_eq!(
             result.callgrind_args,
@@ -2566,10 +2598,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_save_summary_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_SAVE_SUMMARY", "json");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_SAVE_SUMMARY", "json") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(result.save_summary, Some(SummaryFormat::Json));
     }
@@ -2578,6 +2608,7 @@ mod tests {
     #[case::default("", SummaryFormat::Json)]
     #[case::json("json", SummaryFormat::Json)]
     #[case::pretty_json("pretty-json", SummaryFormat::PrettyJson)]
+    #[serial_test::parallel]
     fn test_save_summary_cli(#[case] value: &str, #[case] expected: SummaryFormat) {
         let result = if value.is_empty() {
             CommandLineArgs::parse_from(["--save-summary".to_owned()])
@@ -2590,10 +2621,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_allow_aslr_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_ALLOW_ASLR", "yes");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_ALLOW_ASLR", "yes") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(result.allow_aslr, Some(true));
     }
@@ -2602,6 +2631,7 @@ mod tests {
     #[case::default("", true)]
     #[case::yes("yes", true)]
     #[case::no("no", false)]
+    #[serial_test::parallel]
     fn test_allow_aslr_cli(#[case] value: &str, #[case] expected: bool) {
         let result = if value.is_empty() {
             CommandLineArgs::parse_from(["--allow-aslr".to_owned()])
@@ -2614,10 +2644,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_separate_targets_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_SEPARATE_TARGETS", "yes");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_SEPARATE_TARGETS", "yes") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert!(result.separate_targets);
     }
@@ -2626,6 +2654,7 @@ mod tests {
     #[case::default("", true)]
     #[case::yes("yes", true)]
     #[case::no("no", false)]
+    #[serial_test::parallel]
     fn test_separate_targets_cli(#[case] value: &str, #[case] expected: bool) {
         let result = if value.is_empty() {
             CommandLineArgs::parse_from(["--separate-targets".to_owned()])
@@ -2636,6 +2665,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_arg_tool_runner() {
         let file = tempfile::Builder::new()
             .permissions(Permissions::from_mode(0o755))
@@ -2649,6 +2679,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_arg_tool_runner_when_directory_then_error() {
         let dir = tempdir().unwrap();
         let result =
@@ -2657,6 +2688,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_arg_tool_runner_when_not_executable_then_error() {
         let file = NamedTempFile::new().unwrap();
         let result =
@@ -2665,6 +2697,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_envs_arg_empty_string() {
         let result = CommandLineArgs::try_parse_from(["--envs=''"]).unwrap();
         assert_eq!(result.envs.len(), 1);
@@ -2672,12 +2705,14 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_envs_arg_missing_env_var() {
         let result = CommandLineArgs::try_parse_from(["--envs=NONEXISTENT_VAR_789"]).unwrap();
         assert_eq!(result.envs[0], vec![]);
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_envs_arg_multiple_delimited() {
         let result = CommandLineArgs::try_parse_from(["--envs='A=1 B=2 C=3'"]).unwrap();
         assert_eq!(
@@ -2691,6 +2726,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_envs_arg_multiple_invocations() {
         let result = CommandLineArgs::try_parse_from(["--envs=A=1", "--envs=B=2"]).unwrap();
         assert_eq!(
@@ -2703,6 +2739,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_envs_arg_path_with_colons() {
         let result = CommandLineArgs::try_parse_from(["--envs=PATH=/usr/bin:/bin"]).unwrap();
         assert_eq!(
@@ -2712,6 +2749,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_envs_arg_unicode() {
         let result = CommandLineArgs::try_parse_from(["--envs=CAFÉ=café"]).unwrap();
         assert_eq!(
@@ -2721,6 +2759,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_format_bare_flag_followed_by_other_flag_is_pretty() {
         // `--format` followed by another flag must not gobble the flag as a value.
         let actual = CommandLineArgs::parse_from(["--format", "--list"]);
@@ -2729,36 +2768,42 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_format_bare_flag_is_pretty() {
         let actual = CommandLineArgs::parse_from(["--format"]);
         assert_eq!(actual.format, ListFormat::Pretty);
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_format_default_when_unset_is_pretty() {
         let actual = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(actual.format, ListFormat::Pretty);
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_format_equals_empty_is_pretty() {
         let actual = CommandLineArgs::parse_from(["--format="]);
         assert_eq!(actual.format, ListFormat::Pretty);
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_format_equals_terse_is_terse() {
         let actual = CommandLineArgs::parse_from(["--format=terse"]);
         assert_eq!(actual.format, ListFormat::Terse);
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_format_space_terse_is_terse() {
         let actual = CommandLineArgs::parse_from(["--format", "terse"]);
         assert_eq!(actual.format, ListFormat::Terse);
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_format_unknown_value_is_pretty() {
         let actual = CommandLineArgs::parse_from(["--format=json"]);
         assert_eq!(actual.format, ListFormat::Pretty);
@@ -2767,16 +2812,9 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_test_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_TEST", "yes");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_TEST", "yes") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
-
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::remove_var("GUNGRAUN_TEST");
-        }
 
         assert_eq!(result.test, Some(true));
     }
@@ -2785,6 +2823,7 @@ mod tests {
     #[case::default("", Some(true))]
     #[case::yes("yes", Some(true))]
     #[case::no("no", Some(false))]
+    #[serial_test::parallel]
     fn test_test_cli(#[case] value: &str, #[case] expected: Option<bool>) {
         let result = if value.is_empty() {
             CommandLineArgs::parse_from(["--test".to_owned()])
@@ -2810,6 +2849,7 @@ mod tests {
     #[rstest]
     #[case::cargo_bench(vec!["--bench"], true)]
     #[case::cargo_test(vec![], false)]
+    #[serial_test::parallel]
     fn test_bench_cli(#[case] args: Vec<&str>, #[case] expected: bool) {
         let result = CommandLineArgs::parse_from(args);
         assert_eq!(result.bench, expected);
@@ -2818,21 +2858,21 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_home_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_HOME", "/tmp/my_gungraun_home");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_HOME", "/tmp/my_gungraun_home") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(result.home, Some(PathBuf::from("/tmp/my_gungraun_home")));
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_home_cli() {
         let result = CommandLineArgs::parse_from(["--home=/test_me".to_owned()]);
         assert_eq!(result.home, Some(PathBuf::from("/test_me")));
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_home_cli_when_no_value_then_error() {
         let result = CommandLineArgs::try_parse_from(["--home=".to_owned()]);
         result.unwrap_err();
@@ -2844,6 +2884,7 @@ mod tests {
     #[case::no("false", NoCapture::False)]
     #[case::stdout("stdout", NoCapture::Stdout)]
     #[case::stderr("stderr", NoCapture::Stderr)]
+    #[serial_test::parallel]
     fn test_nocapture_cli(#[case] value: &str, #[case] expected: NoCapture) {
         let result = if value.is_empty() {
             CommandLineArgs::parse_from(["--nocapture".to_owned()])
@@ -2856,10 +2897,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_nocapture_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_NOCAPTURE", "true");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_NOCAPTURE", "true") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(result.nocapture, NoCapture::True);
     }
@@ -2868,12 +2907,14 @@ mod tests {
     #[case::single("drd", &[Tool::DRD])]
     #[case::two("drd,callgrind", &[Tool::DRD, Tool::Callgrind])]
     #[case::case_insensitive("DRD,CAcheGrind", &[Tool::DRD, Tool::Cachegrind])]
+    #[serial_test::parallel]
     fn test_tools_cli(#[case] tools: &str, #[case] expected: &[Tool]) {
         let actual = CommandLineArgs::parse_from([format!("--tools={tools}")]);
         assert_eq!(actual.tools, expected);
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_list_format_terse_ignored_nextest_invocation() {
         let actual = CommandLineArgs::parse_from(["--list", "--format", "terse", "--ignored"]);
         assert!(actual.list);
@@ -2882,6 +2923,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_list_format_terse_nextest_invocation() {
         let actual = CommandLineArgs::parse_from(["--list", "--format", "terse"]);
         assert!(actual.list);
@@ -2901,6 +2943,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_perf_args_cli() {
         let actual = CommandLineArgs::parse_from(["--perf-args='--all-user --no-big-num'"]);
         assert_eq!(
@@ -2913,6 +2956,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_perf_events_cli_preserves_event_sets() {
         let actual = CommandLineArgs::parse_from([
             "--perf-events=instructions,cycles",
@@ -2925,6 +2969,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_perf_limits_cli_smoke() {
         let actual = CommandLineArgs::parse_from([
             "--perf-limits=*instructions*=1.5%|1000,task-clock*=10%|2.5ms"
@@ -2958,6 +3003,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_perf_record_args_cli() {
         let actual = CommandLineArgs::parse_from(["--perf-record-args='--all-cpus --freq=400'"]);
         assert_eq!(
@@ -2972,6 +3018,7 @@ mod tests {
     #[rstest]
     #[case::enabled("--perf-record", Some(true))]
     #[case::disabled("--perf-record=false", Some(false))]
+    #[serial_test::parallel]
     fn test_perf_record_cli(#[case] arg: &str, #[case] expected: Option<bool>) {
         let actual = CommandLineArgs::parse_from([arg]);
         assert_eq!(actual.perf_record, expected);
@@ -2985,12 +3032,14 @@ mod tests {
         PerfRunMode::Calibrate(Duration::from_millis(250))
     )]
     #[case::default_seconds("calibrate=2", PerfRunMode::Calibrate(Duration::from_secs(2)))]
+    #[serial_test::parallel]
     fn test_perf_run_mode_cli(#[case] value: &str, #[case] expected: PerfRunMode) {
         let actual = CommandLineArgs::parse_from([format!("--perf-run-mode={value}")]);
         assert_eq!(actual.perf_run_mode, Some(expected));
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_perf_run_mode_cli_rejects_unsupported_duration_units() {
         let error = CommandLineArgs::try_parse_from(["--perf-run-mode=calibrate=1m"])
             .expect_err("minutes must not be accepted as calibration durations");
@@ -3009,12 +3058,14 @@ mod tests {
         "--perf-sampling=250ms",
         PerfSampling::Enabled(Duration::from_millis(250))
     )]
+    #[serial_test::parallel]
     fn test_perf_sampling_cli(#[case] arg: &str, #[case] expected: PerfSampling) {
         let actual = CommandLineArgs::parse_from([arg]);
         assert_eq!(actual.perf_sampling, Some(expected));
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_perf_sampling_cli_rejects_invalid_value() {
         let error = CommandLineArgs::try_parse_from(["--perf-sampling=invalid"])
             .expect_err("invalid values must not be accepted");
@@ -3026,6 +3077,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_perf_sampling_cli_rejects_unsupported_duration_units() {
         let error = CommandLineArgs::try_parse_from(["--perf-sampling=1m"])
             .expect_err("minutes must not be accepted as sampling durations");
@@ -3033,6 +3085,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_save_baseline_with_baseline_is_allowed() {
         let result = CommandLineArgs::try_parse_validated_from([
             "--save-baseline=pr_1234",
@@ -3051,12 +3104,14 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_save_baseline_with_load_baseline_is_rejected() {
         CommandLineArgs::try_parse_from(["--save-baseline=pr_1234", "--load-baseline=main"])
             .unwrap_err();
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_save_baseline_with_same_baseline_is_rejected() {
         let error =
             CommandLineArgs::try_parse_validated_from(["--save-baseline=main", "--baseline=main"])
@@ -3078,50 +3133,32 @@ mod tests {
             ("no", PerfSampling::Disabled),
             ("250ms", PerfSampling::Enabled(Duration::from_millis(250))),
         ] {
-            // SAFETY: This test is run serially.
-            unsafe {
-                std::env::set_var("GUNGRAUN_PERF_SAMPLING", value);
-            }
+            // SAFETY: This test is run serially and drops the guard before it ends.
+            let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_PERF_SAMPLING", value) };
             let actual = CommandLineArgs::parse_from::<[_; 0], &str>([]);
             assert_eq!(actual.perf_sampling, Some(expected));
-            // SAFETY: This test is run serially.
-            unsafe {
-                std::env::remove_var("GUNGRAUN_PERF_SAMPLING");
-            }
         }
     }
 
     #[test]
     #[serial_test::serial]
     fn test_perf_sampling_cli_takes_precedence_over_env() {
-        // SAFETY: This test is run serially.
-        unsafe {
-            std::env::set_var("GUNGRAUN_PERF_SAMPLING", "no");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_PERF_SAMPLING", "no") };
         let actual = CommandLineArgs::parse_from(["--perf-sampling=yes"]);
         assert_eq!(
             actual.perf_sampling,
             Some(PerfSampling::Enabled(Duration::from_secs(2)))
         );
-        // SAFETY: This test is run serially.
-        unsafe {
-            std::env::remove_var("GUNGRAUN_PERF_SAMPLING");
-        }
     }
 
     #[test]
     #[serial_test::serial]
     fn test_perf_bin_env() {
-        // SAFETY: This test is run serially.
-        unsafe {
-            std::env::set_var("GUNGRAUN_PERF_BIN", "/opt/perf/bin/perf");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_PERF_BIN", "/opt/perf/bin/perf") };
         let actual = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(actual.perf_bin, Some(PathBuf::from("/opt/perf/bin/perf")));
-        // SAFETY: This test is run serially.
-        unsafe {
-            std::env::remove_var("GUNGRAUN_PERF_BIN");
-        }
     }
 
     #[rstest]
@@ -3137,6 +3174,7 @@ mod tests {
     #[case::false_value("false", false)]
     #[case::off("off", false)]
     #[case::zero("0", false)]
+    #[serial_test::parallel]
     fn test_boolish(#[case] value: &str, #[case] expected: bool) {
         let result = CommandLineArgs::parse_from(&[format!("--allow-aslr={value}")]);
         assert_eq!(result.allow_aslr, Some(expected));
@@ -3169,6 +3207,7 @@ mod tests {
     #[case::shuffle("--shuffle", "")]
     #[case::shuffle_seed_without_arg("--shuffle-seed", "")]
     #[case::shuffle_seed_with_arg("--shuffle-seed", "123")]
+    #[serial_test::parallel]
     fn test_when_libtest_arg_then_no_exit_with_error(#[case] arg: &str, #[case] value: &str) {
         let result = if value.is_empty() {
             CommandLineArgs::try_parse_from([arg])
@@ -3216,10 +3255,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_arg_callgrind_metrics_when_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_CALLGRIND_METRICS", "ir");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_CALLGRIND_METRICS", "ir") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(
             result.callgrind_metrics,
@@ -3248,10 +3285,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_arg_cachegrind_metrics_when_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_CACHEGRIND_METRICS", "ir");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_CACHEGRIND_METRICS", "ir") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(
             result.cachegrind_metrics,
@@ -3276,10 +3311,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_arg_dhat_metrics_when_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_DHAT_METRICS", "totalbytes");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_DHAT_METRICS", "totalbytes") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(
             result.dhat_metrics,
@@ -3309,10 +3342,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_arg_drd_metrics_when_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_DRD_METRICS", "errors");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_DRD_METRICS", "errors") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(
             result.drd_metrics,
@@ -3342,10 +3373,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_arg_memcheck_metrics_when_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_MEMCHECK_METRICS", "errors");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_MEMCHECK_METRICS", "errors") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(
             result.memcheck_metrics,
@@ -3375,10 +3404,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_arg_helgrind_metrics_when_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_HELGRIND_METRICS", "errors");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_HELGRIND_METRICS", "errors") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(
             result.helgrind_metrics,
@@ -3389,6 +3416,7 @@ mod tests {
     #[rstest]
     #[case::default("--tolerance", f64::from_bits(0.000_01f64.to_bits() - 1))]
     #[case::some_value("--tolerance=1.0", 1.0)]
+    #[serial_test::parallel]
     fn test_arg_tolerance(#[case] input: &str, #[case] expected: f64) {
         let result = CommandLineArgs::try_parse_from([input]).unwrap();
         assert_eq!(result.tolerance, Some(expected));
@@ -3397,10 +3425,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_arg_tolerance_when_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_TOLERANCE", "2.0");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_TOLERANCE", "2.0") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(result.tolerance, Some(2.0));
     }
@@ -3409,6 +3435,7 @@ mod tests {
     #[case::when_no_equals("--show-intermediate", true)]
     #[case::when_true("--show-intermediate=true", true)]
     #[case::when_false("--show-intermediate=false", false)]
+    #[serial_test::parallel]
     fn test_arg_show_intermediate(#[case] input: &str, #[case] expected: bool) {
         let result = CommandLineArgs::try_parse_from([input]).unwrap();
         assert_eq!(result.show_intermediate, Some(expected));
@@ -3417,10 +3444,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_arg_show_intermediate_when_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_SHOW_INTERMEDIATE", "yes");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_SHOW_INTERMEDIATE", "yes") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(result.show_intermediate, Some(true));
     }
@@ -3429,6 +3454,7 @@ mod tests {
     #[case::when_no_equals("--show-grid", true)]
     #[case::when_true("--show-grid=true", true)]
     #[case::when_false("--show-grid=false", false)]
+    #[serial_test::parallel]
     fn test_arg_show_grid(#[case] input: &str, #[case] expected: bool) {
         let result = CommandLineArgs::try_parse_from([input]).unwrap();
         assert_eq!(result.show_grid, Some(expected));
@@ -3437,10 +3463,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_arg_show_grid_when_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_SHOW_GRID", "yes");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_SHOW_GRID", "yes") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(result.show_grid, Some(true));
     }
@@ -3450,6 +3474,7 @@ mod tests {
     #[case::some_value("--truncate-description=20", TruncateDescription::To(20))]
     #[case::when_false("--truncate-description=false", TruncateDescription::None)]
     #[case::when_no("--truncate-description=no", TruncateDescription::None)]
+    #[serial_test::parallel]
     fn test_arg_truncate_description(#[case] input: &str, #[case] expected: TruncateDescription) {
         let result = CommandLineArgs::try_parse_from([input]).unwrap();
         assert_eq!(result.truncate_description, Some(expected));
@@ -3458,10 +3483,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_arg_truncate_description_when_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_TRUNCATE_DESCRIPTION", "no");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_TRUNCATE_DESCRIPTION", "no") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(result.truncate_description, Some(TruncateDescription::None));
     }
@@ -3473,6 +3496,7 @@ mod tests {
     #[case::flag_one_with_quotes(&["--tool-runner-args='--foo'"], &["--foo"])]
     #[case::flag_one_with_equals(&["--tool-runner-args=--foo=some"], &["--foo=some"])]
     #[case::flag_two(&["--tool-runner-args='--foo --bar'"], &["--foo", "--bar"])]
+    #[serial_test::parallel]
     fn test_tool_runner_args(#[case] input: &[&str], #[case] expected: &[&str]) {
         let result = CommandLineArgs::try_parse_from(
             input
@@ -3501,16 +3525,10 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_env_clear_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_ENV_CLEAR", "yes");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_ENV_CLEAR", "yes") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(result.env_clear, Some(true));
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::remove_var("GUNGRAUN_ENV_CLEAR");
-        }
     }
 
     #[rstest]
@@ -3523,6 +3541,7 @@ mod tests {
     #[case::one("1", true)]
     #[case::zero("0", false)]
     #[case::default("", true)]
+    #[serial_test::parallel]
     fn test_env_clear_cli(#[case] value: &str, #[case] expected: bool) {
         let result = if value.is_empty() {
             CommandLineArgs::parse_from(["--env-clear".to_owned()])
@@ -3545,28 +3564,20 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_envs_arg_from_config_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("GUNGRAUN_ENVS", "FROM_CONFIG=yes");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_ENVS", "FROM_CONFIG=yes") };
         let result = CommandLineArgs::parse_from::<[_; 0], &str>([]);
         assert_eq!(
             result.envs[0],
             vec![(OsString::from("FROM_CONFIG"), OsString::from("yes"))]
         );
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::remove_var("GUNGRAUN_ENVS");
-        }
     }
 
     #[test]
     #[serial_test::serial]
     fn test_envs_arg_mixed_resolution() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("MIXED_TEST_VAR", "from_env");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("MIXED_TEST_VAR", "from_env") };
         let result =
             CommandLineArgs::try_parse_from(["--envs='KEY=val MIXED_TEST_VAR OTHER=set'"]).unwrap();
         assert_eq!(
@@ -3577,38 +3588,26 @@ mod tests {
                 (OsString::from("OTHER"), OsString::from("set")),
             ]
         );
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::remove_var("MIXED_TEST_VAR");
-        }
     }
 
     #[test]
     #[serial_test::serial]
     fn test_envs_arg_partial_resolve() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("PARTIAL_EXISTS", "yes");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("PARTIAL_EXISTS", "yes") };
         let result =
             CommandLineArgs::try_parse_from(["--envs='PARTIAL_EXISTS NONEXISTENT_XYZ'"]).unwrap();
         assert_eq!(
             result.envs[0],
             vec![(OsString::from("PARTIAL_EXISTS"), OsString::from("yes"))]
         );
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::remove_var("PARTIAL_EXISTS");
-        }
     }
 
     #[test]
     #[serial_test::serial]
     fn test_envs_arg_resolve_from_env() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("RESOLVE_ME_VAR", "env_value");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("RESOLVE_ME_VAR", "env_value") };
         let result = CommandLineArgs::try_parse_from(["--envs=RESOLVE_ME_VAR"]).unwrap();
         assert_eq!(
             result.envs[0],
@@ -3617,10 +3616,6 @@ mod tests {
                 OsString::from("env_value")
             )]
         );
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::remove_var("RESOLVE_ME_VAR");
-        }
     }
 
     #[rstest]
@@ -3671,6 +3666,7 @@ mod tests {
             (OsString::from("B"), OsString::from("baz"))
         ]
     )]
+    #[serial_test::parallel]
     fn test_envs_arg_single(#[case] args: &[&str], #[case] expected: Vec<(OsString, OsString)>) {
         let result = CommandLineArgs::try_parse_from(args).unwrap();
         let expected: Vec<(OsString, OsString)> = expected.into_iter().collect();
@@ -3680,10 +3676,8 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_parse_env_from_env_var() {
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::set_var("TEST_PARSE_ENV_VAR", "resolved_value");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("TEST_PARSE_ENV_VAR", "resolved_value") };
         let result = parse_envs("TEST_PARSE_ENV_VAR").unwrap();
         assert_eq!(
             result,
@@ -3692,10 +3686,6 @@ mod tests {
                 OsString::from("resolved_value")
             )]
         );
-        // SAFETY: This test is run serially
-        unsafe {
-            std::env::remove_var("TEST_PARSE_ENV_VAR");
-        }
     }
 
     #[test]
@@ -3781,6 +3771,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_tool_runner_args_when_twice() {
         let result = CommandLineArgs::try_parse_from([
             "--tool-runner-args=--foo",
@@ -3798,6 +3789,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_perf_alpha_is_given_on_cli_then_it_is_parsed() {
         let args = CommandLineArgs::try_parse_from(["--perf-alpha=0.01"]).unwrap();
         assert_eq!(args.perf_alpha.map(|alpha| alpha.0), Some(0.01));
@@ -3810,6 +3802,7 @@ mod tests {
     #[case("1.5")]
     #[case("NaN")]
     #[case("abc")]
+    #[serial_test::parallel]
     fn test_when_perf_alpha_is_invalid_then_parsing_fails(#[case] value: &str) {
         let error = CommandLineArgs::try_parse_from([format!("--perf-alpha={value}")]).unwrap_err();
         assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation);
@@ -3823,15 +3816,12 @@ mod tests {
         #[case] cli: Option<&str>,
         #[case] expected: f64,
     ) {
-        // SAFETY: This test is run serially.
-        unsafe {
-            std::env::set_var("GUNGRAUN_PERF_ALPHA", "0.01");
-        }
+        // SAFETY: This test is run serially and drops the guard before it ends.
+        let _guard = unsafe { EnvVarGuard::set("GUNGRAUN_PERF_ALPHA", "0.01") };
         let args = CommandLineArgs::try_parse_from(cli);
-        // SAFETY: This test is run serially.
-        unsafe {
-            std::env::remove_var("GUNGRAUN_PERF_ALPHA");
-        }
-        assert_eq!(args.unwrap().perf_alpha.map(|alpha| alpha.0), Some(expected));
+        assert_eq!(
+            args.unwrap().perf_alpha.map(|alpha| alpha.0),
+            Some(expected)
+        );
     }
 }

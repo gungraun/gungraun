@@ -911,6 +911,7 @@ mod tests {
     #[case::cargo_test(&[], true)]
     #[case::test_wins_over_bench(&["--bench", "--test"], true)]
     #[case::no_test_wins_over_missing_bench(&["--test=false"], false)]
+    #[serial_test::parallel]
     fn test_is_test_mode(#[case] args: &[&str], #[case] expected: bool) {
         let supported_tools = SupportedTools {
             perf: true,
@@ -924,6 +925,7 @@ mod tests {
     #[rstest]
     #[case::test_mode(&[], true)]
     #[case::bench_mode(&["--bench"], false)]
+    #[serial_test::parallel]
     fn test_new_without_supported_tools(#[case] args: &[&str], #[case] expected_ok: bool) {
         let result = metadata_from(args, SupportedTools::default());
 

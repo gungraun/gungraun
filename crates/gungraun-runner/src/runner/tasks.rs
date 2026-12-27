@@ -1171,6 +1171,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_thread_pool_with_lib_bench() {
         let meta = metadata_f()
             .raw_command_line_args([])

@@ -153,4 +153,13 @@ library_benchmark_group!(
     ]
 );
 
-main!(library_benchmark_groups = my_group);
+#[library_benchmark(
+    config = LibraryBenchmarkConfig::default().tool(Dhat::default().enable(false))
+)]
+fn disabled_dhat() -> u64 {
+    *black_box(Box::new(24))
+}
+
+library_benchmark_group!(name = disabled_tool_group, benchmarks = disabled_dhat);
+
+main!(library_benchmark_groups = my_group, disabled_tool_group);

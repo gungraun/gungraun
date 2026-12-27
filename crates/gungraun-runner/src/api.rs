@@ -1705,8 +1705,8 @@ pub struct Sandbox {
 pub struct ToolSpec {
     /// Whether this tool is enabled.
     ///
-    /// A value of `false` prevents the tool from being run, including when this specification is
-    /// for the configured default tool.
+    /// A value of `false` disables the tool, even if it is the configured default. Naming the
+    /// tool with `--tools` or `--default-tool` overrides this setting.
     pub enable: Option<bool>,
     /// The entry point for the tool
     pub entry_point: Option<EntryPoint>,

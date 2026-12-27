@@ -1,0 +1,10 @@
+data:
+  - group: disabled_tool_group
+    function: disabled_dhat
+    expected:
+      files:
+        - callgrind.disabled_dhat.log
+        - callgrind.disabled_dhat.out
+        - dhat.disabled_dhat.out
+        - dhat.disabled_dhat.log
+        - summary.json

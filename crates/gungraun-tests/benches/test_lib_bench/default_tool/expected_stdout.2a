@@ -381,4 +381,4 @@ test_lib_bench_default_tool::my_group::default_tool_with_another_tool bbv_and_ma
   ======= MASSIF ======================================================================================
   Command:<__COMMAND__>
 
-Gungraun result: Ok. 24 without regressions; 0 regressed; 0 filtered; 24 benchmarks finished in <__SECONDS__>s
+Gungraun result: Ok. 24 without regressions; 0 regressed; 1 filtered; 24 benchmarks finished in <__SECONDS__>s

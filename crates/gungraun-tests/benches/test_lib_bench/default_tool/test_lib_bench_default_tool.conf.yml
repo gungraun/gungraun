@@ -23,29 +23,45 @@
 #   - Output files created for both default and additional tools
 #   - Metrics reported correctly for each tool, either as default tool or not
 #   - Tool-specific output formats are correct
+#   - CLI tools run once, even if also selected as default
+#   - An explicitly selected tool runs even if disabled by the benchmark
 
 groups:
   # Currently disabled on freebsd due to some differences in the output
   - runs_on: "!x86_64-unknown-freebsd"
     runs:
-      - args: []
+      - args: ["*::my_group::*"]
         expected:
           files: expected_files.1a.yml
           stdout: expected_stdout.1a
-      - args: []
+      - args: ["*::my_group::*"]
         expected:
           files: expected_files.1b.yml
           stdout: expected_stdout.1b
   - runs_on: "!x86_64-unknown-freebsd"
     runs:
-      - args: ["--default-tool=memcheck"]
+      - args: ["--default-tool=memcheck", "*::my_group::*"]
         expected:
           files: expected_files.2a.yml
           stdout: expected_stdout.2a
   - runs_on: "!x86_64-unknown-freebsd"
     runs:
-      - args: ["--default-tool=memcheck", "--tools=dhat,helgrind"]
+      - args:
+          ["--default-tool=memcheck", "--tools=dhat,helgrind", "*::my_group::*"]
         expected:
           zero_metrics: true
           files: expected_files.3a.yml
           stdout: expected_stdout.3a
+  - runs_on: "!x86_64-unknown-freebsd"
+    runs:
+      - args:
+          - "--default-tool=callgrind"
+          - "--tools=callgrind"
+          - "*::my_group::default_tool::dhat"
+        expected:
+          files: expected_files.4a.yml
+  - runs_on: "!x86_64-unknown-freebsd"
+    runs:
+      - args: ["--tools=dhat", "*::disabled_tool_group::*"]
+        expected:
+          files: expected_files.5a.yml

@@ -15,6 +15,7 @@
 #   3. Use a temporary Perf wrapper to verify custom-binary forwarding and
 #      calibration run-mode selection, including its generated log output.
 #   4. Exercise two-second sampling and multiple Perf event selection.
+#   5. Override Perf's significance level and compare the stdout header.
 #
 # Test Inputs:
 #   - `--default-tool=perf` and `--tools=perf` for default and additional-tool
@@ -25,6 +26,7 @@
 #     the calibration run-mode argument passed through the Perf wrapper.
 #   - `--perf-sampling=2s` and repeated `--perf-events` for `instructions` and
 #     `task-clock`.
+#   - `--perf-alpha=0.01` sets a non-default significance level.
 #   - The explicit `task-clock,cpu-clock,faults,context-switches` event subset
 #     is intentionally limited to events available across heterogeneous Linux CI
 #
@@ -35,6 +37,7 @@
 #   - The custom wrapper sees Perf but not Callgrind and validates the
 #     calibration mode in the `*.log.cal` log file
 #   - Sampling and multi-event output matches fixtures
+#   - The Perf header shows `alpha: 0.01000`
 #   - FreeBSD uses the non-Perf fallback expectations
 
 groups:
@@ -239,6 +242,23 @@ groups:
           default:
             stdout: expected_stdout.two-event-sets
             files: expected_files.two-event-sets.yml
+            no_stderr: true
+          x86_64-unknown-freebsd:
+            stdout: freebsd/expected_stdout.just-summary
+            no_files: true
+            no_stderr: true
+  # 9: Verify the perf alpha override in the stdout header
+  - runs:
+      - args:
+          [
+            "--default-tool=perf",
+            "--perf-alpha=0.01",
+            "--perf-events=task-clock,cpu-clock,faults,context-switches",
+          ]
+        expected:
+          default:
+            stdout: expected_stdout.perf-alpha
+            files: expected_files.just-perf.yml
             no_stderr: true
           x86_64-unknown-freebsd:
             stdout: freebsd/expected_stdout.just-summary

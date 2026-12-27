@@ -37,6 +37,11 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- Add `--perf-alpha` (`GUNGRAUN_PERF_ALPHA`) to set perf's significance level
+  for one run without editing benchmarks.
+
 ### Fixed
 
 - Library benchmarks now filter Perf's `Events enabled` and `Events disabled`

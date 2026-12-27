@@ -1063,6 +1063,15 @@ Options:
 
           [env: GUNGRAUN_DHAT_LIMITS=]
 
+      --perf-alpha <ALPHA>
+          Set perf's significance level for reported changes and soft regression limits
+
+          The default is 0.05. Valid values satisfy 0 < alpha < 1. The command line overrides
+          `GUNGRAUN_PERF_ALPHA`, which overrides each benchmark's configured significance level.
+          Hard limits are unaffected.
+
+          [env: GUNGRAUN_PERF_ALPHA=]
+
       --perf-limits <PERF_LIMITS>
           Set perf regression limits
 

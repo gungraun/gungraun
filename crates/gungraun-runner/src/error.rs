@@ -33,6 +33,8 @@ pub enum Error {
     ///
     /// `InvalidBoolArgument(option_name, value)`
     InvalidBoolArgument(String, String),
+    /// A perf significance level outside the open interval `(0.0, 1.0)`.
+    InvalidPerfAlpha(f64),
     /// The error wrapper for errors which happened during a job in a thread pool
     ///
     /// Don't initialize this error manually but instead use [`Error::new_process_error`].
@@ -167,6 +169,10 @@ impl Display for Error {
                     write!(f, "Error running '{process}': Terminated abnormally")
                 }
             }
+            Self::InvalidPerfAlpha(alpha) => write!(
+                f,
+                "Invalid alpha value '{alpha}': alpha is required to be 0.0 < alpha < 1.0"
+            ),
             Self::InvalidBoolArgument(option, value) => {
                 write!(
                     f,

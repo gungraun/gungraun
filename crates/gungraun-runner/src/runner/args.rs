@@ -24,6 +24,7 @@ use super::cachegrind::regression::CachegrindRegressionConfig;
 use super::callgrind::regression::CallgrindRegressionConfig;
 use super::dhat::regression::DhatRegressionConfig;
 use super::format::{ListFormat, OutputFormatKind};
+use super::tool::config::PerfAlpha;
 use super::tool::regression::ToolRegressionConfig;
 use crate::api::{
     CachegrindMetric, CachegrindMetrics, CallgrindMetrics, DhatMetric, DhatMetrics, ErrorMetric,
@@ -1061,6 +1062,23 @@ pub struct CommandLineArgs {
         value_parser = parse_parallel,
     )]
     pub parallel: usize,
+
+    #[rustfmt::skip]
+    /// Set perf's significance level for reported changes and soft regression limits
+    ///
+    /// The default is 0.05. Valid values satisfy 0 < alpha < 1. The command line overrides
+    /// `GUNGRAUN_PERF_ALPHA`, which overrides each benchmark's configured significance level.
+    /// Hard limits are unaffected.
+    #[arg(
+        display_order = 600,
+        env = "GUNGRAUN_PERF_ALPHA",
+        long = "perf-alpha",
+        num_args = 1,
+        value_name = "ALPHA",
+        value_parser = parse_perf_alpha,
+        verbatim_doc_comment,
+    )]
+    pub perf_alpha: Option<PerfAlpha>,
 
     #[rustfmt::skip]
     /// The command-line arguments to pass through to `perf stat`
@@ -2149,6 +2167,11 @@ fn parse_parallel(value: &str) -> Result<usize, String> {
 
 fn parse_path_resolved(value: PathBuf) -> Result<PathBuf, String> {
     util::resolve_binary_path(value, None).map_err(|error| error.to_string())
+}
+
+fn parse_perf_alpha(value: &str) -> Result<PerfAlpha, String> {
+    let alpha = value.parse::<f64>().map_err(|error| error.to_string())?;
+    PerfAlpha::try_from(alpha).map_err(|error| error.to_string())
 }
 
 fn parse_perf_duration(value: &str) -> Result<Duration, String> {
@@ -3772,5 +3795,43 @@ mod tests {
                 RawArgs(vec!["--bar".to_owned()])
             ]
         );
+    }
+
+    #[test]
+    fn test_when_perf_alpha_is_given_on_cli_then_it_is_parsed() {
+        let args = CommandLineArgs::try_parse_from(["--perf-alpha=0.01"]).unwrap();
+        assert_eq!(args.perf_alpha.map(|alpha| alpha.0), Some(0.01));
+    }
+
+    #[rstest]
+    #[case("0")]
+    #[case("1")]
+    #[case("-0.1")]
+    #[case("1.5")]
+    #[case("NaN")]
+    #[case("abc")]
+    fn test_when_perf_alpha_is_invalid_then_parsing_fails(#[case] value: &str) {
+        let error = CommandLineArgs::try_parse_from([format!("--perf-alpha={value}")]).unwrap_err();
+        assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation);
+    }
+
+    #[rstest]
+    #[case(None, 0.01)]
+    #[case(Some("--perf-alpha=0.02"), 0.02)]
+    #[serial_test::serial]
+    fn test_when_perf_alpha_is_set_in_env_then_cli_can_override_it(
+        #[case] cli: Option<&str>,
+        #[case] expected: f64,
+    ) {
+        // SAFETY: This test is run serially.
+        unsafe {
+            std::env::set_var("GUNGRAUN_PERF_ALPHA", "0.01");
+        }
+        let args = CommandLineArgs::try_parse_from(cli);
+        // SAFETY: This test is run serially.
+        unsafe {
+            std::env::remove_var("GUNGRAUN_PERF_ALPHA");
+        }
+        assert_eq!(args.unwrap().perf_alpha.map(|alpha| alpha.0), Some(expected));
     }
 }

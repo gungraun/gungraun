@@ -2471,9 +2471,9 @@ impl Perf {
 
     /// Sets the statistical significance threshold for perf soft-limit checks.
     ///
-    /// `alpha` is the [p-value] threshold used to determine whether a metric change is
-    /// statistically significant before applying soft limits. When [`Self::soft_limits`] are
-    /// configured, only statistically significant changes are considered regressions.
+    /// `alpha` is the [p-value] threshold for [`Self::soft_limits`]. When both runs have usable
+    /// statistics, a change must be statistically significant to count as a regression. Otherwise,
+    /// the percentage limit alone decides.
     ///
     /// The default value is `0.05`. For benchmarking contexts, `0.05` is the conventional default
     /// because it balances sensitivity and false-positive rate well. Higher values make the check
@@ -2487,6 +2487,9 @@ impl Perf {
     /// suggests a value of `0.005` as a middle-ground. If you are doing exploratory profiling and
     /// want to catch smaller changes, loosening to `0.10` may be appropriate. See [Statistical
     /// significance][stat-sig] for more background.
+    ///
+    /// The `--perf-alpha` command-line option or `GUNGRAUN_PERF_ALPHA` environment variable
+    /// overrides this setting.
     ///
     /// # Examples
     ///

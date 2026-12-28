@@ -45,6 +45,12 @@ expose data types without the runtime.
   with 1.
 - `max_term_width` in `src/runner/args.rs` matches `__GUNGRAUN_TERM_WIDTH` in
   the `Justfile`; after changing CLI help run `just book-update-help`.
+- Annotate unit tests that change environment variables with
+  `#[serial_test::serial]` and tests that read them with
+  `#[serial_test::parallel]`. Every test that parses `CommandLineArgs` or builds
+  `Metadata`, also through a fixture, reads them. `#[serial]` only excludes
+  other annotated tests. Set variables through `EnvVarGuard` in
+  `src/runner/args.rs`, which removes them even if the test panics.
 
 ## Anti-Patterns
 

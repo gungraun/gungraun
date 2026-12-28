@@ -271,7 +271,7 @@ impl TryFrom<api::PerfRegressionConfig> for PerfRegressionConfig {
             .collect::<IndexMap<_, _>>();
 
         Ok(Self {
-            alpha: resolve_perf_alpha(alpha)?,
+            alpha: resolve_perf_alpha(alpha).map_err(|error| error.to_string())?,
             soft_limits: soft_limits.into_iter().collect(),
             hard_limits: hard_limits
                 .into_iter()

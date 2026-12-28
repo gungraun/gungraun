@@ -64,6 +64,7 @@ use crate::api::{
     self, BenchRunMode, EntryPoint, PerfRunMode, RawToolArgs, SanitizeOutput, Tool, ToolSpec,
     ToolSpecs,
 };
+use crate::error::Error;
 use crate::runner::args::PerfSampling;
 use crate::runner::callgrind::flamegraph::Config as FlamegraphConfig;
 use crate::runner::common::{
@@ -83,6 +84,7 @@ const DEFAULT_ENTRY_POINT: EntryPoint = EntryPoint::None;
 
 /// Default significance level used for perf regression checks when no alpha is configured.
 pub const DEFAULT_PERF_ALPHA: f64 = 0.05;
+
 /// Default minimum percentage of time a PMU counter must be running before the runner keeps its
 /// sampled metrics.
 ///
@@ -142,6 +144,13 @@ pub struct DhatConfig {
     /// The wildcard patterns used to matched a function in the call stack of a program point
     pub frames: Vec<String>,
 }
+
+/// A perf significance level.
+///
+/// Create it with [`PerfAlpha::try_from`], which checks that the value is between `0.0` and `1.0`
+/// (both exclusive).
+#[derive(Debug, Clone, Copy)]
+pub struct PerfAlpha(pub f64);
 
 /// The runner-resolved perf configuration stored in [`ToolConfigOptions::Perf`].
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -237,6 +246,18 @@ pub struct ToolConfigBuilder {
 /// [`output_paths`](ToolConfigs::output_paths) used by downstream code.
 #[derive(Debug, Clone)]
 pub struct ToolConfigs(pub Vec<ToolConfig>);
+
+impl TryFrom<f64> for PerfAlpha {
+    type Error = Error;
+
+    fn try_from(alpha: f64) -> std::result::Result<Self, Error> {
+        if alpha > 0.0 && alpha < 1.0 {
+            Ok(Self(alpha))
+        } else {
+            Err(Error::InvalidPerfAlpha(alpha))
+        }
+    }
+}
 
 impl ToolConfig {
     /// Creates a new `ToolConfig`.
@@ -588,7 +609,8 @@ impl ToolConfigBuilder {
 
     fn apply_meta_perf_options(tool: Tool, tool_spec: &mut Option<ToolSpec>, meta: &Metadata) {
         if tool != Tool::Perf
-            || (meta.args.perf_events.is_empty()
+            || (meta.args.perf_alpha.is_none()
+                && meta.args.perf_events.is_empty()
                 && meta.args.perf_record.is_none()
                 && meta.args.perf_record_args.is_none()
                 && meta.args.perf_sampling.is_none()
@@ -600,6 +622,15 @@ impl ToolConfigBuilder {
         let tool_spec = tool_spec.get_or_insert_with(|| ToolSpec::new(Tool::Perf));
 
         if let api::ToolSpecOptions::Perf(perf_spec) = &mut tool_spec.options {
+            if let Some(PerfAlpha(alpha)) = meta.args.perf_alpha {
+                perf_spec.alpha = Some(alpha);
+                // Perf::alpha stores the value in both places, and each copy is validated.
+                if let Some(api::ToolRegressionConfig::Perf(config)) =
+                    &mut tool_spec.regression_config
+                {
+                    config.alpha = Some(alpha);
+                }
+            }
             if !meta.args.perf_events.is_empty() {
                 perf_spec.events = Some(meta.args.perf_events.clone());
             }
@@ -1262,18 +1293,8 @@ fn resolve_default_options(
 ///
 /// Returns an error if `alpha` is provided but is not strictly between `0.0` and `1.0`. This
 /// includes `0.0`, `1.0`, negative values, values greater than `1.0`, and `NaN`.
-pub fn resolve_perf_alpha(alpha: Option<f64>) -> std::result::Result<f64, String> {
-    if let Some(alpha) = alpha {
-        if alpha > 0.0 && alpha < 1.0 {
-            Ok(alpha)
-        } else {
-            Err(format!(
-                "Invalid alpha value '{alpha}': alpha is required to be 0.0 < alpha < 1.0"
-            ))
-        }
-    } else {
-        Ok(DEFAULT_PERF_ALPHA)
-    }
+pub fn resolve_perf_alpha(alpha: Option<f64>) -> std::result::Result<f64, Error> {
+    PerfAlpha::try_from(alpha.unwrap_or(DEFAULT_PERF_ALPHA)).map(|alpha| alpha.0)
 }
 
 /// Resolves the configured perf `min_pcnt_running` to a concrete value.
@@ -1359,7 +1380,7 @@ fn resolve_tool_spec_options(
 ) -> Result<(Vec<ToolConfigOptions>, bool, RawToolArgs, Option<Duration>)> {
     let (options, record, record_args, timeout) = match &tool_spec.options {
         api::ToolSpecOptions::Perf(perf_spec) => {
-            let alpha = resolve_perf_alpha(perf_spec.alpha).map_err(anyhow::Error::msg)?;
+            let alpha = resolve_perf_alpha(perf_spec.alpha)?;
             let min_pcnt_running = resolve_perf_min_pcnt_running(perf_spec.min_pcnt_running)?;
             let non_zero_metrics =
                 resolve_perf_non_zero_metrics(perf_spec.non_zero_metrics.as_deref());
@@ -1457,6 +1478,24 @@ mod tests {
         use crate::api::{CallgrindRegressionConfig, ToolRegressionConfig};
 
         #[track_caller]
+        pub fn assert_perf_alpha(
+            configs: &[ToolConfig],
+            expected: f64,
+        ) -> &perf::regression::PerfRegressionConfig {
+            let [config] = configs else {
+                panic!("expected exactly one tool config");
+            };
+            let (ToolConfigOptions::Perf(options), super::ToolRegressionConfig::Perf(regression)) =
+                (&config.options, &config.regression_config)
+            else {
+                panic!("expected perf options and regression config");
+            };
+            assert_eq!(options.alpha, expected);
+            assert_eq!(regression.alpha, expected);
+            regression
+        }
+
+        #[track_caller]
         pub fn assert_tool_selection(configs: &ToolConfigs, expected: &[Tool]) {
             assert_eq!(
                 configs.0.iter().map(ToolConfig::tool).collect::<Vec<_>>(),
@@ -1503,6 +1542,7 @@ mod tests {
     };
 
     #[test]
+    #[serial_test::parallel]
     fn test_absent_cli_perf_sampling_preserves_spec_sample_duration() {
         let spec = tool_spec_f()
             .tool(Tool::Perf)
@@ -1524,6 +1564,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_build_malformed_tool_args_returns_error() {
         let builder = tool_config_builder_f()
             .tool(Tool::Callgrind)
@@ -1534,6 +1575,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_build_multi_event_perf_order_is_stat_then_record() {
         let builder = tool_config_builder_f()
             .tool(Tool::Perf)
@@ -1578,6 +1620,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_build_non_perf_tool_has_no_record() {
         let builder = tool_config_builder_f().tool(Tool::Callgrind).fx();
 
@@ -1729,6 +1772,7 @@ mod tests {
     #[case::no_part(None)]
     #[case::part_one(Some(1))]
     #[case::part_two(Some(2))]
+    #[serial_test::parallel]
     fn test_build_tool_configs(#[case] part: Option<usize>) {
         let builder = tool_config_builder_f().tool(Tool::Perf).fx();
 
@@ -1748,6 +1792,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_cli_perf_sampling_enables_default_duration() {
         let builder = tool_config_builder_f()
             .tool(Tool::Perf)
@@ -1764,6 +1809,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_cli_perf_sampling_no_overrides_spec_sample_duration() {
         let spec = tool_spec_f()
             .tool(Tool::Perf)
@@ -1786,6 +1832,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_cli_perf_sampling_zero_duration_returns_error() {
         let result = ToolConfigBuilder::new(
             Tool::Perf,
@@ -1807,6 +1854,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_mode_keeps_a_single_config_without_an_analyzer() {
         let tool_specs = ToolSpecs(vec![
             tool_spec_f().tool(Tool::Memcheck).fx(),
@@ -2143,6 +2191,7 @@ mod tests {
     #[case::cachegrind(Tool::Cachegrind, "--cachegrind-limits=ir=5%")]
     #[case::dhat(Tool::DHAT, "--dhat-limits=totalbytes=5%")]
     #[case::perf(Tool::Perf, "--perf-limits=cycles=5%")]
+    #[serial_test::parallel]
     fn test_when_cli_limits_replace_spec_limits_then_fail_fast_follows_precedence(
         #[case] tool: Tool,
         #[case] limits: &str,
@@ -2241,6 +2290,7 @@ mod tests {
         &[Tool::Callgrind, Tool::DHAT, Tool::Memcheck]
     )]
     #[case::default_listed_second("--tools=dhat,callgrind", &[Tool::Callgrind, Tool::DHAT])]
+    #[serial_test::parallel]
     fn test_when_cli_lists_callgrind_default_then_it_runs_once_and_first(
         #[case] args: &str,
         #[case] expected: &[Tool],
@@ -2277,6 +2327,7 @@ mod tests {
         DEFAULT_PERF_ALPHA,
         87.0
     )]
+    #[serial_test::parallel]
     fn test_when_cli_lists_perf_default_then_it_runs_once_with_its_setting(
         #[case] perf_spec: crate::api::PerfSpec,
         #[case] alpha: f64,
@@ -2310,6 +2361,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_cli_lists_recording_perf_default_then_each_event_set_runs_once() {
         let meta = metadata_f().raw_command_line_args(["--tools=perf"]).fx();
         let spec = tool_spec_f()
@@ -2354,6 +2406,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_cli_omits_disabled_default_then_dhat_becomes_default() {
         let meta = metadata_f().raw_command_line_args(["--tools=dhat"]).fx();
         let tool_specs = ToolSpecs(vec![tool_spec_f().tool(Tool::Callgrind).enable(false).fx()]);
@@ -2376,24 +2429,167 @@ mod tests {
     }
 
     #[test]
-    fn test_when_cli_perf_limits_and_no_spec_then_regression_uses_defaults() {
-        let configs = tool_config_builder_f()
+    #[serial_test::parallel]
+    fn test_when_cli_overrides_default_perf_alpha_then_options_use_it_without_regression() {
+        let builder = tool_config_builder_f()
             .tool(Tool::Perf)
-            .raw_command_line_args(["--perf-limits=cycles=5%"])
-            .fx()
-            .build()
-            .unwrap();
-        let (ToolConfigOptions::Perf(options), ToolRegressionConfig::Perf(regression)) =
-            (&configs[0].options, &configs[0].regression_config)
-        else {
-            unreachable!("expected perf options and regression config");
+            .raw_command_line_args(["--perf-alpha=0.01"])
+            .fx();
+
+        let configs = builder.build().unwrap();
+
+        assert_eq!(configs.len(), 1);
+        let ToolConfigOptions::Perf(options) = &configs[0].options else {
+            unreachable!("expected perf options");
         };
-        assert_eq!(options.alpha, 0.05);
-        assert_eq!(regression.alpha, options.alpha);
-        assert!(!regression.fail_fast);
+        assert_eq!(options.alpha, 0.01);
+        assert_eq!(configs[0].regression_config, ToolRegressionConfig::None);
+    }
+
+    #[rstest]
+    #[case::valid(0.1)]
+    #[case::invalid(2.0)]
+    #[serial_test::parallel]
+    fn test_when_cli_overrides_event_set_alpha_then_every_event_set_uses_it(#[case] alpha: f64) {
+        let builder = tool_config_builder_f()
+            .tool(Tool::Perf)
+            .tool_spec(
+                tool_spec_f()
+                    .tool(Tool::Perf)
+                    .options(ToolSpecOptions::Perf(
+                        perf_spec_f()
+                            .alpha(alpha)
+                            .events(["cycles", "instructions"])
+                            .fx(),
+                    ))
+                    .fx(),
+            )
+            .raw_command_line_args(["--perf-alpha=0.01"])
+            .fx();
+
+        let configs = builder.build().unwrap();
+
+        assert_eq!(configs.len(), 2);
+        for config in configs {
+            let ToolConfigOptions::Perf(options) = &config.options else {
+                unreachable!("expected perf options");
+            };
+            assert_eq!(options.alpha, 0.01);
+        }
+    }
+
+    #[rstest]
+    #[case::without_limits(vec![])]
+    #[case::with_soft_limit(vec![("cycles".to_owned(), 5.0)])]
+    #[serial_test::parallel]
+    fn test_when_cli_overrides_invalid_public_perf_alpha_then_both_copies_are_valid(
+        #[case] soft_limits: Vec<(String, f64)>,
+    ) {
+        let builder = tool_config_builder_f()
+            .tool(Tool::Perf)
+            .tool_spec(
+                tool_spec_f()
+                    .tool(Tool::Perf)
+                    .options(ToolSpecOptions::Perf(perf_spec_f().alpha(2.0).fx()))
+                    .regression_config(api::ToolRegressionConfig::Perf(api::PerfRegressionConfig {
+                        alpha: Some(2.0),
+                        soft_limits: soft_limits.clone(),
+                        ..Default::default()
+                    }))
+                    .fx(),
+            )
+            .raw_command_line_args(["--perf-alpha=0.01"])
+            .fx();
+
+        let configs = builder.build().unwrap();
+
+        let regression = helpers::assert_perf_alpha(&configs, 0.01);
+        assert_eq!(
+            regression.soft_limits,
+            soft_limits
+                .into_iter()
+                .map(|(name, limit)| (api::PerfMetric(name), limit))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(regression.hard_limits, []);
+    }
+
+    #[rstest]
+    #[case::spec(vec!["--perf-alpha=0.01"], 5.0, 1000)]
+    #[case::cli(vec!["--perf-alpha=0.01", "--perf-limits=cycles=10%|2000"], 10.0, 2000)]
+    #[serial_test::parallel]
+    fn test_when_cli_overrides_perf_alpha_with_limits_then_limits_follow_precedence(
+        #[case] args: Vec<&str>,
+        #[case] soft_limit: f64,
+        #[case] hard_limit: u64,
+    ) {
+        let builder = tool_config_builder_f()
+            .tool(Tool::Perf)
+            .tool_spec(
+                tool_spec_f()
+                    .tool(Tool::Perf)
+                    .options(ToolSpecOptions::Perf(perf_spec_f().alpha(0.1).fx()))
+                    .regression_config(api::ToolRegressionConfig::Perf(api::PerfRegressionConfig {
+                        hard_limits: vec![("cycles".to_owned(), None, Limit::Int(1000))],
+                        soft_limits: vec![("cycles".to_owned(), 5.0)],
+                        ..Default::default()
+                    }))
+                    .fx(),
+            )
+            .raw_command_line_args(args)
+            .fx();
+
+        let configs = builder.build().unwrap();
+
+        let regression = helpers::assert_perf_alpha(&configs, 0.01);
+        assert_eq!(
+            regression.soft_limits,
+            [(api::PerfMetric("cycles".to_owned()), soft_limit)]
+        );
+        assert_eq!(
+            regression.hard_limits,
+            [(
+                api::PerfMetric("cycles".to_owned()),
+                None,
+                hard_limit.into()
+            )]
+        );
     }
 
     #[test]
+    #[serial_test::parallel]
+    fn test_when_cli_passes_perf_alpha_with_only_callgrind_then_callgrind_is_unchanged() {
+        let configs = tool_configs_f()
+            .default_tool(Tool::Callgrind)
+            .raw_command_line_args(["--perf-alpha=0.01"])
+            .fx();
+        let defaults = tool_configs_f().default_tool(Tool::Callgrind).fx();
+
+        helpers::assert_tool_selection(&configs, &[Tool::Callgrind]);
+
+        assert_eq!(configs.0[0].options, defaults.0[0].options);
+        assert_eq!(
+            configs.0[0].regression_config,
+            defaults.0[0].regression_config
+        );
+    }
+
+    #[test]
+    #[serial_test::parallel]
+    fn test_when_cli_perf_limits_and_no_spec_then_regression_uses_defaults() {
+        let builder = tool_config_builder_f()
+            .tool(Tool::Perf)
+            .raw_command_line_args(["--perf-limits=cycles=5%"])
+            .fx();
+
+        let configs = builder.build().unwrap();
+
+        let regression_config = helpers::assert_perf_alpha(&configs, 0.05);
+        assert!(!regression_config.fail_fast);
+    }
+
+    #[test]
+    #[serial_test::parallel]
     fn test_when_cli_perf_limits_replace_spec_limits_then_each_event_set_uses_spec_alpha() {
         let spec = tool_spec_f()
             .tool(Tool::Perf)
@@ -2441,6 +2637,7 @@ mod tests {
     #[case::listed("--tools=dhat", Tool::Callgrind, &[Tool::Callgrind, Tool::DHAT])]
     #[case::listed_twice("--tools=dhat,dhat", Tool::Callgrind, &[Tool::Callgrind, Tool::DHAT])]
     #[case::explicit_default("--default-tool=dhat", Tool::DHAT, &[Tool::DHAT])]
+    #[serial_test::parallel]
     fn test_when_cli_requests_disabled_tool_then_it_runs_once_with_its_setting(
         #[case] args: &str,
         #[case] default_tool: Tool,
@@ -2482,6 +2679,7 @@ mod tests {
     #[rstest]
     #[case::listed_twice("--tools=perf,perf", Tool::Callgrind, true, &[Tool::Callgrind, Tool::Perf])]
     #[case::disabled_default("--tools=callgrind,perf", Tool::Perf, false, &[Tool::Perf, Tool::Callgrind])]
+    #[serial_test::parallel]
     fn test_when_cli_requests_perf_then_it_runs_once_with_its_alpha(
         #[case] args: &str,
         #[case] default_tool: Tool,
@@ -2515,6 +2713,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_cli_requests_unsupported_perf_default_then_callgrind_becomes_default() {
         let meta = metadata_f()
             .raw_command_line_args(["--tools=perf,callgrind"])
@@ -2540,6 +2739,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_invalid_spec_limits_are_not_overridden_then_builder_rejects_them() {
         let error = ToolConfigBuilder::new(
             Tool::Callgrind,
@@ -2559,6 +2759,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_invalid_spec_limits_are_overridden_then_fail_fast_is_preserved() {
         let builder = tool_config_builder_f()
             .tool(Tool::Callgrind)
@@ -2577,6 +2778,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel]
     fn test_when_perf_regression_config_has_no_alpha_then_regression_uses_alpha_of_options() {
         let spec = tool_spec_f()
             .tool(Tool::Perf)

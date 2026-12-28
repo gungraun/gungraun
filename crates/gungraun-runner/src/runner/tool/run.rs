@@ -737,6 +737,7 @@ mod tests {
     }
 
     #[test]
+    #[serial_test::parallel] // Metadata::new parses cli args and reads the env
     fn test_tool_command_runs_the_executable_itself_in_test_mode() {
         let temp_dir = tempfile::tempdir().unwrap();
         let output_path = tool_output_path_f().target_dir(temp_dir.path()).fx();

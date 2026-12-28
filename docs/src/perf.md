@@ -84,6 +84,12 @@ main!(
 Perf itself can be configured with the following command-line options, each with
 an environment variable and benchmark-level equivalent:
 
+- `--perf-alpha` (`GUNGRAUN_PERF_ALPHA`): Set the significance level for this
+  run with `--perf-alpha=<ALPHA>`, where `0 < ALPHA < 1`. The command line takes
+  precedence over the environment variable, which overrides `Perf::alpha` for
+  every benchmark. The default is `0.05`. This affects the `>> alpha:` header,
+  the significance of changes in the terminal output, and soft limit checks. It
+  does not affect hard limits, cause a regression on its own, or enable perf.
 - `--perf-args` (`GUNGRAUN_PERF_ARGS`): The command-line arguments to pass
   through to `perf stat`, for example `--perf-args='--all-cpus'`. By default, no
   arguments are passed. Not all perf arguments are allowed here; see below. To
@@ -598,13 +604,15 @@ config via `.record_args(["--call-graph", "dwarf"])`. Further methods, such as
 ### Statistical Filters and Significance
 
 Three builder methods tune which sampled records and metric changes are kept.
-`Perf::alpha` sets the p-value threshold that decides whether a metric change is
-statistically significant before soft limits are applied. The default of `0.05`
-balances sensitivity and false-positive rate. Lower values such as `0.01` or
-`0.001` make regression reports more conservative, which helps in a noisy CI; a
-higher value catches smaller changes at the cost of more false positives. The
-limits themselves are set with `soft_limits` and `hard_limits`, the builder
-counterparts of `--perf-limits` described in
+`Perf::alpha` sets the p-value threshold for statistical significance. If both
+runs have usable statistics, a change must be significant to count as a
+regression under a soft limit. Otherwise, the percentage limit alone decides.
+The default of `0.05` balances sensitivity and false-positive rate. Lower values
+such as `0.01` or `0.001` make regression reports more conservative, which helps
+in a noisy CI; a higher value catches smaller changes at the cost of more false
+positives. Use `--perf-alpha=0.01` to override `Perf::alpha` for a single run,
+for example in CI. The limits themselves are set with `soft_limits` and
+`hard_limits`, the builder counterparts of `--perf-limits` described in
 [regressions.md](./regressions.md#the-format-short-names-and-groups-in-full-detail).
 
 `Perf::non_zero_metrics` sets patterns for metrics that must be nonzero. If a

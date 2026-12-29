@@ -1,0 +1,35 @@
+[package]
+authors = ["gamma0987 <gamma0987@posteo.de>"]
+categories.workspace = true
+description = """
+Shared parsers for Gungraun and tool outputs
+"""
+edition.workspace = true
+keywords.workspace = true
+license.workspace = true
+name = "gungraun-parsers"
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.docs.rs]
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dependencies]
+env_logger = { workspace = true }
+indexmap = { workspace = true }
+log = { workspace = true }
+polonius-the-crab = { workspace = true }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+simplematch = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+rstest = { workspace = true }
+serde_test = { workspace = true }
+
+[lints]
+workspace = true

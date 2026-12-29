@@ -5,6 +5,7 @@ members = [
   "crates/gungraun",
   "crates/gungraun-common",
   "crates/gungraun-macros",
+  "crates/gungraun-parsers",
   "crates/gungraun-runner",
   "crates/gungraun-summary",
   "crates/gungraun-tests",

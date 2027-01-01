@@ -1860,9 +1860,9 @@ dependencies = [
 
 [[package]]
 name = "sanitize-filename"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bc984f4f9ceb736a7bb755c3e3bd17dc56370af2600c9780dcc48c66453da34d"
+checksum = "12a6ebd73ed70d5308e19b371a2581cb424e0de118b87f988d71152a3cb2f79f"
 dependencies = [
  "regex",
 ]
